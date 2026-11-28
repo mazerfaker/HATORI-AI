@@ -34,14 +34,18 @@ pub fn plan(base:[u8;7],query:&str,mood:Option<&State>,mode:&str,profile:&Profil
   let previous=crate::memory_core::continuation_query(query,history);
   let candidate=task(&words(&previous,12000));if candidate!=Task::General{kind=candidate;inherited=true;}
  }
- let serious=crate::emotion::classify(query).serious||kind==Task::Support||matches!(mood.map(|m|m.mood),Some(Mood::Concern));
+ let serious=crate::emotion::classify(query).serious||kind==Task::Support||matches!(mood.filter(|m|m.intensity>0).map(|m|m.mood),Some(Mood::Concern));
  let no_humor=has(&w,&["без гумору","без сарказму","без жартів","no humor","no sarcasm","no jokes","без шуток"]);
- let playful=has(&w,&["пожартуй","жарт","мем","joke","funny","humor","пошути"]);
+ let playful=has(&w,&["пожартуй","розкажи жарт","зроби мем","tell a joke","make a joke","make it funny","пошути"]);
  let pref_no_humor=has(&prefs,&["без гумору","без сарказму","без жартів","no humor","no sarcasm","no jokes","без шуток"]);
  if kind==Task::Technical||kind==Task::Research||mode=="Developer"||mode=="Researcher"{t[0]=t[0].max(85);t[6]=t[6].min(25);t[3]=t[3].min(45);}
- if kind==Task::Support{t[1]=t[1].max(80);t[4]=t[4].min(45);}
+ if mode=="Assistant"{t[4]=t[4].min(75);t[6]=t[6].min(40);}
+ if mode=="Researcher"{t[2]=t[2].max(70);t[5]=t[5].min(65);}
+ if kind==Task::Creative&&mode=="Companion"{t[2]=t[2].max(60);}
+ if kind==Task::Support{t[1]=t[1].max(80);t[4]=t[4].min(45);t[2]=t[2].min(55);}
+ if has(&w,&["без емоцій","нейтрально","no emotion","neutral tone","без эмоций"]){t[5]=0;t[3]=0;t[6]=0;}
  if serious||no_humor{t[3]=if no_humor{0}else{t[3].min(15)};t[6]=0;if serious{t[1]=t[1].max(80);}}
- else if playful&&kind!=Task::Technical&&kind!=Task::Research{t[3]=t[3].saturating_add(10).min(100);}
+ else if playful&&kind!=Task::Technical&&kind!=Task::Research&&mode!="Developer"&&mode!="Researcher"&&t[5]!=0{t[3]=t[3].saturating_add(10).min(100);}
  else if pref_no_humor{t[3]=0;t[6]=0;}
  let explicit=lengths(&w);let choice=if explicit==(false,false){lengths(&prefs)}else{explicit};
  let length=match choice{(true,false)=>"Concise",(false,true)=>"Detailed when useful",_=>"Match the complexity of the request"};
@@ -64,3 +68,11 @@ pub fn effective(base:[u8;7],query:&str,mood:Option<&State>,mode:&str)->([u8;7],
  assert_eq!(plan([50;7],"далі",None,"Companion",&Profile::default(),&h).task,Task::General);
 }
 #[cfg(test)]#[test]fn explicit_no_humor(){let p=plan([90;7],"без жартів",None,"Companion",&Profile::default(),&[]);assert_eq!(p.traits[3],0);assert_eq!(p.traits[6],0);}
+
+#[cfg(test)]mod refinement_tests{
+ use super::*;
+ #[test]fn mode_boundaries(){let p=Profile::default();let r=plan([90;7],"пожартуй",None,"Researcher",&p,&[]);assert!(r.traits[3]<=45&&r.traits[6]<=25);assert_eq!(plan([90;7],"hello",None,"Assistant",&p,&[]).traits[4],75);}
+ #[test]fn neutral_stays_neutral(){let p=plan([90;7],"нейтрально пожартуй",None,"Companion",&Profile::default(),&[]);assert_eq!((p.traits[3],p.traits[5],p.traits[6]),(0,0,0));}
+ #[test]fn mentions_are_not_requests(){let p=Profile{communication:"без жартів".into(),..Default::default()};assert_eq!(plan([90;7],"Explain humor",None,"Companion",&p,&[]).traits[3],0);}
+ #[test]fn zero_intensity_not_concern(){let m=State{mood:Mood::Concern,intensity:0,updated:0};assert_eq!(plan([90;7],"hello",Some(&m),"Companion",&Profile::default(),&[]).traits[6],90);}
+}

@@ -5,9 +5,9 @@ fn starts(s:&str,patterns:&[&str])->bool{patterns.iter().any(|p|s==*p||s.strip_p
 pub fn topic_change(query:&str)->bool{starts(&normalize(query),&["інша тема","змінимо тему","нове питання","до речі","другая тема","new topic","different question","by the way"])}
 pub fn hint(query:&str,history:&[Message])->String{
  let q=normalize(query);
- let mut hints=vec!["Use natural wording, not a fixed reply template. Avoid routine greetings, self-introductions, unnecessary compliments, repeated summaries and generic closing questions. Match the user's register without mimicking mistakes or abuse."];
+ let mut hints=vec!["Use natural wording; avoid stock greetings, compliments, repeated summaries and generic closing questions. Match register without mimicking abuse or errors."];
  if topic_change(query){hints.push("The user signals a topic change; follow the new topic and do not force the old subject into the answer.");}
- else if crate::memory_core::continuation_query(query,history)!=query.chars().take(1500).collect::<String>()&&!q.is_empty(){hints.push("This is a continuation; answer the next substantive step instead of restarting the explanation. Do not assume permission to act.");}
+ else {let previous=crate::memory_core::continuation_query(query,history);if previous!=query.chars().take(1500).collect::<String>()&&!q.is_empty(){if previous.is_empty(){hints.push("No substantive continuation context is available; do not invent a previous task.");}else{hints.push("Continue the next substantive step, without restarting or assuming permission to act.");}}}
  if matches!(q.as_str(),"дякую"|"спасибі"|"спасибо"|"thanks"|"thank you"|"супер"|"чудово"|"great"|"awesome"){hints.push("A simple acknowledgment is enough unless the user asks another question.");}
  if starts(&q,&["не так","я мав на увазі","я мала на увазі","не це","i meant","not that","я имел в виду"]){hints.push("Treat this as a correction. Address the changed requirement directly, without defensiveness or repeating the rejected answer.");}
  let replies:Vec<_>=history.iter().rev().take(16).filter(|m|m.role=="assistant").take(4).collect();
@@ -23,3 +23,5 @@ pub fn hint(query:&str,history:&[Message])->String{
  #[test]fn topic_and_correction(){assert!(hint("До речі, гітара",&[]).contains("topic change"));assert!(hint("Я мав на увазі інше",&[]).contains("correction"));assert!(hint("Дякую!",&[]).contains("acknowledgment"));}
  #[test]fn continuation(){let h=vec![m("user","Rust project"),m("user","далі")];assert!(hint("далі",&h).contains("next substantive step"));}
 }
+
+#[cfg(test)]#[test]fn missing_context_not_invented(){assert!(hint("далі",&[]).contains("No substantive continuation context"));assert!(!hint("далі",&[]).contains("Continue the next substantive step"));}

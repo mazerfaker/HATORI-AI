@@ -94,3 +94,14 @@ pub fn voice_factor(state:&State)->f32{
  match state.mood{Mood::Concern=>1.-0.12*weight,Mood::Joy=>1.+0.08*weight,Mood::Curiosity=>1.+0.03*weight,_=>1.}
 }
 #[cfg(test)]#[test]fn task_expression_and_voice(){let mut s=State{mood:Mood::Joy,intensity:90,updated:0};align(&mut s,crate::style::Task::Technical,"далі");assert_eq!(s.intensity,25);assert!(voice_factor(&s)<=1.03);align(&mut s,crate::style::Task::Technical,"помилка");assert_eq!(s.mood,Mood::Calm);assert_eq!(voice_factor(&s),1.);}
+
+/// Same observation path for desktop and mobile. Effective expression caps are transient.
+pub fn observe_turn(state:&mut State,query:&str,now:u64,traits:[u8;7],mode:&str,profile:&crate::adaptive::Profile,history:&[crate::inference::Message],dynamic:bool){
+ state.observe(query,now,traits[5]);
+ if dynamic{
+  let plan=crate::style::plan(traits,query,Some(state),mode,profile,history);
+  state.intensity=state.intensity.min(plan.traits[5]);
+  align(state,plan.task,query);
+ }
+}
+#[cfg(test)]#[test]fn shared_expression_cap(){let mut s=State::default();observe_turn(&mut s,"нейтрально дякую",10,[90;7],"Companion",&Default::default(),&[],true);assert_eq!((s.mood,s.intensity),(Mood::Calm,0));}
