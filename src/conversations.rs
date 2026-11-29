@@ -7,7 +7,11 @@ pub fn list(d:&Connection)->Result<Vec<(i64,String)>>{let mut q=d.prepare("SELEC
 pub fn load(d:&Connection,id:i64)->Result<Vec<Message>>{let mut q=d.prepare("SELECT role,content FROM chat_messages WHERE chat_id=?1 ORDER BY id")?;let rows=q.query_map([id],|r|Ok(Message{role:r.get(0)?,content:r.get(1)?}))?;rows.collect()}
 pub fn create(d:&Connection)->Result<i64>{d.execute("INSERT INTO chats(title) VALUES('New chat')",[])?;Ok(d.last_insert_rowid())}
 pub fn rename(d:&Connection,id:i64,title:&str)->Result<()>{d.execute("UPDATE chats SET title=?1 WHERE id=?2",params![title,id])?;Ok(())}
-pub fn append(d:&Connection,id:i64,role:&str,content:&str)->Result<()>{d.execute("INSERT INTO chat_messages(chat_id,role,content) VALUES(?1,?2,?3)",params![id,role,content])?;Ok(())}
+pub fn append(d:&Connection,id:i64,role:&str,content:&str)->Result<()>{
+ if !matches!(role,"user"|"assistant")||content.trim().is_empty(){return Err(rusqlite::Error::InvalidParameterName("Invalid message role or content".into()));}
+ let n=d.execute("INSERT INTO chat_messages(chat_id,role,content) SELECT id,?2,?3 FROM chats WHERE id=?1",params![id,role,content])?;
+ if n!=1{return Err(rusqlite::Error::QueryReturnedNoRows);}Ok(())
+}
 pub fn remove(d:&mut Connection,id:i64)->Result<()>{let tx=d.transaction()?;tx.execute("DELETE FROM chat_messages WHERE chat_id=?1",[id])?;tx.execute("DELETE FROM chats WHERE id=?1",[id])?;tx.commit()}
 #[cfg(test)]mod tests{use super::*;#[test]fn migration_and_isolation(){let d=Connection::open_in_memory().unwrap();d.execute_batch("CREATE TABLE messages(id INTEGER PRIMARY KEY,role TEXT,content TEXT);INSERT INTO messages VALUES(1,'user','old');").unwrap();migrate(&d).unwrap();migrate(&d).unwrap();let id=create(&d).unwrap();append(&d,id,"user","new").unwrap();assert_eq!(load(&d,1).unwrap().len(),1);assert_eq!(load(&d,id).unwrap()[0].content,"new");}}
 
@@ -30,3 +34,5 @@ pub fn search(d:&Connection,query:&str)->Result<Vec<SearchHit>>{
  let id=create(&d).unwrap();append(&d,id,"user","Проєкт Hatoriel").unwrap();
  assert_eq!(search(&d,"ПРОЄКТ").unwrap()[0].chat_id,id);assert!(search(&d,"").unwrap().is_empty());remove(&mut d,id).unwrap();assert!(search(&d,"Hatoriel").unwrap().is_empty());
 }
+
+#[cfg(test)]#[test]fn rejected_orphan_and_blank(){let mut d=Connection::open_in_memory().unwrap();d.execute_batch("CREATE TABLE messages(id INTEGER PRIMARY KEY,role TEXT,content TEXT);").unwrap();migrate(&d).unwrap();let id=create(&d).unwrap();assert!(append(&d,id,"system","injected").is_err());assert!(append(&d,id,"user","  ").is_err());append(&d,id,"user","valid").unwrap();remove(&mut d,id).unwrap();assert!(append(&d,id,"assistant","orphan").is_err());assert!(load(&d,id).unwrap().is_empty());}

@@ -60,7 +60,7 @@ pub fn run_with_multimodal(backend:&dyn Backend,req:&Request,reference:Option<&s
  let mut disconnected=false;
  let mut output_bytes=0usize;let mut overflow=false;let mut meaningful=false;
  let result=backend.generate(&req.model,&messages,&mut |token|{
-  if cancel(){return false;}output_bytes=output_bytes.saturating_add(token.len());if output_bytes>262144{overflow=true;return false;}if !token.trim().is_empty(){meaningful=true;}let ok=emit(Event::Token(token));if !ok{disconnected=true;}ok
+  if cancel()||disconnected||overflow{return false;}output_bytes=output_bytes.saturating_add(token.len());if output_bytes>262144{overflow=true;return false;}if !token.trim().is_empty(){meaningful=true;}let ok=emit(Event::Token(token));if !ok{disconnected=true;}ok
  });
  if disconnected{return;}
  emit(if cancel(){Event::Cancelled}else if overflow{Event::Error("Response exceeded 256 KiB limit".into())}else{match result{Ok(()) if meaningful=>Event::Done,Ok(())=>Event::Error("Model returned an empty response".into()),Err(e)=>Event::Error(e)}});

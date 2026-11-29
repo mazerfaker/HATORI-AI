@@ -18,3 +18,6 @@ Baseline v0.8.9 da020387: Windows, Android, iOS CI completed successfully. Beta 
 
 ## Packaging
 Existing CI artifact names are retained, with SHA-256 manifests added. Windows includes executable, installer and portable folder as separate artifacts. Android debug only, iOS unsigned device build; no signing keys or model weights included. Do not declare production readiness before device QA.
+
+## v0.9.1 stability
+Baseline v0.9.0 52d5c16e: all three CI runs successful and artifacts published. Desktop: 3-second SQLite busy timeout, specific initialization failures, persistent session warning on failed message/settings writes, invalid config retained without automatic overwrite, text-only retry of the last unanswered user message without duplication. Attachment retries retain their existing separate behavior. New chat writes reject orphan/empty/invalid-role entries; stale memory updates reject deleted IDs; numeric importance clamped on read. Mobile empty replies rejected before persistence. Existing history and settings schema retained. Tests for orphan prevention, blank messages, stale updates and corrupted importance; physical-device and fault-injection tests remain pending. Session-only text is not guaranteed to survive restart; no database repair or backup automation.

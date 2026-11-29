@@ -34,6 +34,7 @@ final class GenerationSession {
                     if(now-last[0]<100)return;last[0]=now;
                     MAIN.post(()->{if(active==transport&&!transport.isCancelled()){partial=text;revision++;}});
                 });
+                if(reply==null||reply.trim().isEmpty())throw new IllegalStateException("Модель повернула порожню відповідь");
             }catch(Exception|LinkageError e){error=e.getMessage()==null?e.toString():e.getMessage();}
             final String result=reply,failure=error;final JSONObject mood=nextMood;
             MAIN.post(()->{

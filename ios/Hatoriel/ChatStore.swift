@@ -291,6 +291,7 @@ struct ChatEntry: Codable, Identifiable {
                     reply = try await ChatTransport.generate(base: server, model: selectedModel, messages: prepared.messages, sessionKey: key, onPartial: update)
                 }
                 guard let self, self.generation == id else { return }
+                guard !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CoreFailure.rejected("Модель повернула порожню відповідь.") }
                 let old = self.history
                 if let replace {
                     guard self.history.last?.id == replace else { throw CoreFailure.rejected("Історія змінилася.") }
