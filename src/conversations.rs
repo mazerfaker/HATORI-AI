@@ -6,7 +6,7 @@ pub fn migrate(d:&Connection)->Result<()>{
 pub fn list(d:&Connection)->Result<Vec<(i64,String)>>{let mut q=d.prepare("SELECT id,title FROM chats ORDER BY id DESC")?;let rows=q.query_map([],|r|Ok((r.get(0)?,r.get(1)?)))?;rows.collect()}
 pub fn load(d:&Connection,id:i64)->Result<Vec<Message>>{let mut q=d.prepare("SELECT role,content FROM chat_messages WHERE chat_id=?1 ORDER BY id")?;let rows=q.query_map([id],|r|Ok(Message{role:r.get(0)?,content:r.get(1)?}))?;rows.collect()}
 pub fn create(d:&Connection)->Result<i64>{d.execute("INSERT INTO chats(title) VALUES('New chat')",[])?;Ok(d.last_insert_rowid())}
-pub fn rename(d:&Connection,id:i64,title:&str)->Result<()>{d.execute("UPDATE chats SET title=?1 WHERE id=?2",params![title,id])?;Ok(())}
+pub fn rename(d:&Connection,id:i64,title:&str)->Result<()>{if title.trim().is_empty(){return Err(rusqlite::Error::InvalidParameterName("Empty chat title".into()));}let n=d.execute("UPDATE chats SET title=?1 WHERE id=?2",params![title,id])?;if n!=1{return Err(rusqlite::Error::QueryReturnedNoRows);}Ok(())}
 pub fn append(d:&Connection,id:i64,role:&str,content:&str)->Result<()>{
  if !matches!(role,"user"|"assistant")||content.trim().is_empty(){return Err(rusqlite::Error::InvalidParameterName("Invalid message role or content".into()));}
  let n=d.execute("INSERT INTO chat_messages(chat_id,role,content) SELECT id,?2,?3 FROM chats WHERE id=?1",params![id,role,content])?;
@@ -36,3 +36,5 @@ pub fn search(d:&Connection,query:&str)->Result<Vec<SearchHit>>{
 }
 
 #[cfg(test)]#[test]fn rejected_orphan_and_blank(){let mut d=Connection::open_in_memory().unwrap();d.execute_batch("CREATE TABLE messages(id INTEGER PRIMARY KEY,role TEXT,content TEXT);").unwrap();migrate(&d).unwrap();let id=create(&d).unwrap();assert!(append(&d,id,"system","injected").is_err());assert!(append(&d,id,"user","  ").is_err());append(&d,id,"user","valid").unwrap();remove(&mut d,id).unwrap();assert!(append(&d,id,"assistant","orphan").is_err());assert!(load(&d,id).unwrap().is_empty());}
+
+#[cfg(test)]#[test]fn rename_rejects_missing_and_blank(){let d=Connection::open_in_memory().unwrap();d.execute_batch("CREATE TABLE messages(id INTEGER PRIMARY KEY,role TEXT,content TEXT);").unwrap();migrate(&d).unwrap();let id=create(&d).unwrap();assert!(rename(&d,id," ").is_err());assert!(rename(&d,i64::MAX,"Missing").is_err());rename(&d,id,"New title").unwrap();assert_eq!(list(&d).unwrap()[0].1,"New title");}

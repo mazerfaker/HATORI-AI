@@ -71,10 +71,18 @@ jobs:
           Set-Content portable/models/README.txt 'Place GGUF models here.'
           Set-Content portable/runtime/README.txt 'Place compatible llama-server.exe and its DLLs here.'
           Set-Content portable/README.txt 'Extract the entire folder. Close HATORI before moving it. Data is stored locally in data. Models and runtime are not included.'
+      - name: RC1 package smoke test
+        shell: pwsh
+        run: |
+          $version = (cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          $zip = Join-Path (Resolve-Path dist).Path "Hatoriel-$version-Portable.zip"
+          Compress-Archive -Path portable/* -DestinationPath $zip -Force
+          $installer = (Get-Item "dist/Hatoriel-$version-Setup.exe").FullName
+          & ./scripts/rc1-package-smoke.ps1 -Installer $installer -Exe (Resolve-Path target/release/hatori_ai.exe).Path -PortableZip $zip | Tee-Object -FilePath RC1_PACKAGE_QA.txt
       - name: Beta release checksums
         shell: pwsh
         run: |
-          $files = @(Get-Item target/release/hatori_ai.exe) + @(Get-ChildItem dist/*-Setup.exe)
+          $files = @(Get-Item target/release/hatori_ai.exe) + @(Get-ChildItem dist/*-Setup.exe) + @(Get-ChildItem dist/*-Portable.zip)
           $files | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content -Encoding ascii SHA256SUMS.txt
       - uses: actions/upload-artifact@v5
         with:
@@ -85,9 +93,17 @@ jobs:
             PERFORMANCE_QA.txt
             INTEGRATION_QA.txt
             RELEASE_GATES.md
+            RC1_QA.md
+            RC1_PACKAGE_QA.txt
+            RC1_SETUP.log
           if-no-files-found: error
       - uses: actions/upload-artifact@v5
         with:
           name: Hatoriel-Windows-Portable
           path: portable/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Hatoriel-Windows-Portable-ZIP
+          path: dist/*-Portable.zip
           if-no-files-found: error

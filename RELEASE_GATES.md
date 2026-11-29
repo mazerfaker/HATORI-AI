@@ -15,3 +15,6 @@ Baseline v0.9.6: Windows, Android, iOS CI succeeded. v0.9.7 integrates retry beh
 - Release privacy review: dependency vulnerability review, local data retention, signing/distribution choices. No independent pentest performed; full storage encryption not implemented.
 
 CI success is not a substitute for these manual tests. iOS unsigned builds are not App Store-ready; Android debug APK is not a production-signed release. Models and native runtime are separately installed.
+
+## v0.9.8 RC1 additions
+See RC1_QA.md. Baseline v0.9.7 passed all three CI workflows. Candidate packaging and migration tests pending; actual older installer upgrade and physical device checks remain open.

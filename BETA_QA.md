@@ -39,3 +39,6 @@ See SECURITY_REVIEW_096.md for changes and residual risks. Added authorization/h
 
 ## v0.9.7 final integration
 Baseline v0.9.6 all CI passed. Desktop retry does not repeat emotion observation or memory suggestions. Late queued successful generation is discarded after user cancellation; attachment draft restored. Clear stale bridge secret after worker exits. Shared core checks cancellation before backend and skips embedding lookup when lexical memory already fills all 12 slots. Mobile clamps profile before mood/style planning. Added cross-platform prompt parity and cancellation regression tests, separate Windows integration test step and release gates artifact. Physical-device, speech, model quality and independent security testing remain pending; see RELEASE_GATES.md.
+
+## v0.9.8 RC1
+Feature freeze. See RC1_QA.md. Added legacy on-disk SQLite migration regression, chat rename validation, Windows package smoke and portable ZIP checksum. CI pending.
