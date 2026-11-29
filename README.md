@@ -1,10 +1,10 @@
-# Hatoriel — v1.0.0
+# Hatoriel — v1.0.1 Offline First
 
 Native assistant with a local-first architecture, Crimson Core avatar, seven configurable personality traits, four modes, approved memory, conversation history, voice features and reminders.
 
 ## Installation and builds
 
-- Windows: GitHub Actions provides an EXE, Inno Setup installer and portable package. Install and start Ollama, then pull a compatible local model (e.g. `ollama pull qwen2.5:3b`), or configure a compatible local llama-server and GGUF model. Model weights and external runtimes are not bundled.
+- Windows: download the **Hatoriel-Windows-Offline** artifact, extract its complete ZIP and run hatori_ai.exe. It includes llama.cpp CPU x64 and Qwen2.5-0.5B-Instruct GGUF; no Ollama or separate model download. Lite EXE/installer/portable artifacts require separately supplied runtime and model. Legacy Ollama-specific integrations remain optional only.
 - Android: ARM64 debug APK, configured compatible server required for chat; GGUF import alone is not local inference.
 - iOS: simulator and unsigned device app archives. Device installation requires signing; no App Store release. Local runtime support depends on compatible model/device.
 - Open the Actions run for the desired platform; download the named artifact after the run succeeds.

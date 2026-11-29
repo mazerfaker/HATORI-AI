@@ -144,3 +144,16 @@ jobs:
           name: Hatoriel-Windows-Portable-ZIP
           path: dist/*-Portable.zip
           if-no-files-found: error
+      - name: Build and smoke test complete offline package
+        if: steps.candidate.outputs.version == '1.0.1'
+        shell: pwsh
+        run: ./scripts/package-offline.ps1
+      - uses: actions/upload-artifact@v5
+        if: steps.candidate.outputs.version == '1.0.1'
+        with:
+          name: Hatoriel-Windows-Offline
+          path: |
+            dist/Hatoriel-1.0.1-Offline.zip
+            dist/OFFLINE_SHA256.txt
+            dist/OFFLINE_QA.txt
+          if-no-files-found: error

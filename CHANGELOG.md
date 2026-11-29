@@ -1,5 +1,10 @@
 # Hatoriel — changelog
 
+## 1.0.1 — Offline First
+- Default to managed llama.cpp and GGUF, migrate legacy backend choice once, auto-start when files exist and poll readiness.
+- Offline CPU x64 ZIP with verified upstream runtime and starter model; real inference smoke in Windows CI. Lite packages remain available.
+- Clear local errors and runtime log; no Ollama dependency for native text chat. Legacy image/bridge/embedding features still require their existing backend if explicitly selected.
+
 ## 1.0.0
 - Final version alignment across Rust, Windows installer, Android and iOS.
 - Preserve RC2 functionality and Crimson Core design; no new features.
