@@ -26,11 +26,11 @@ fn task(w:&[String])->Task{
  else if has(w,&["план","список","напиши","організуй","підготуй","зроби","розклад","plan","schedule","draft","organize","checklist"]){Task::Practical}
  else{Task::General}
 }
-fn continuation(w:&[String])->bool{matches!(w.join(" ").as_str(),"далі"|"давай"|"продовжуй"|"продовжити"|"перевір"|"перевір і далі"|"роби"|"ок"|"так"|"continue"|"go ahead"|"next"|"check"|"check and continue"|"yes"|"дальше"|"продолжай")}
+
 pub fn plan(base:[u8;7],query:&str,mood:Option<&State>,mode:&str,profile:&Profile,history:&[Message])->Plan{
  let mut t=base.map(|v|v.min(100));let w=words(query,12000);let prefs=words(&profile.communication,1000);
  let mut kind=task(&w);let mut inherited=false;
- if kind==Task::General&&continuation(&w){
+ if kind==Task::General&&(crate::intent::classify(query)==crate::intent::Intent::Continue||crate::intent::bare_correction(query)){
   let previous=crate::memory_core::continuation_query(query,history);
   let candidate=task(&words(&previous,12000));if candidate!=Task::General{kind=candidate;inherited=true;}
  }

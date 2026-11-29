@@ -24,7 +24,8 @@ pub fn recent_context(history:&[Message],max_messages:usize,max_chars:usize)->Ve
 pub fn prepare(req:&Request,memories:&[String])->Vec<Message>{
  let plan=req.dynamic_style.then(||style::plan(req.traits,&req.query,req.mood.as_ref(),&req.mode,&req.profile,&req.history));
  let traits=plan.map_or_else(||req.traits.map(|v|v.min(100)),|p|p.traits);
- let mut system=adaptive::context_prompt(personality::prompt(&req.mode,traits,memories),&req.profile);
+ let suppress=memory_core::continuation_query(&req.query,&req.history).is_empty();let selected=if suppress{&[][..]}else{memories};let mut system=adaptive::context_prompt(personality::prompt(&req.mode,traits,selected),&req.profile);
+ system.push('\n');system.push_str(crate::intent::guidance(&req.query));
  if let Some(p)=plan{system.push_str(&format!("\nResponse length: {}. Task context hint: {}. {} Explicit user requests take precedence over stylistic defaults. Task hints are fallible; continuation is not authorization for external actions.",p.length,p.task.label(),p.task.guidance()));}
  if req.dynamic_style{system.push_str("\nNatural communication: ");system.push_str(&crate::communication::hint(&req.query,&req.history));}
  if let Some(mood)=&req.mood{let mut aligned=mood.clone();aligned.intensity=aligned.intensity.min(traits[5]);if aligned.intensity==0{aligned.mood=emotion::Mood::Calm;}system.push('\n');system.push_str(&aligned.guidance());}
@@ -47,8 +48,8 @@ pub fn run_with_multimodal(backend:&dyn Backend,req:&Request,reference:Option<&s
  let mut memories=memory_core::ranked(&memory_query,&req.memories);
  if let Some(model)=&req.embedding_model{
   if !memory_query.is_empty(){if let Ok(mut found)=semantic::retrieve(&memory_query,&req.memories,model){
-   for m in memories{if !found.contains(&m){found.push(m);}}
-   memories=memory_core::distinct(found,12);
+   // Keep strong lexical matches first; semantic matches supplement rather than displace them.
+   let mut combined=memories;combined.append(&mut found);memories=memory_core::distinct(combined,12);
   }}
  }
  if cancel(){emit(Event::Cancelled);return;}

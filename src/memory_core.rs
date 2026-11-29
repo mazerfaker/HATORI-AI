@@ -9,7 +9,7 @@ pub fn relevant(query:&str,memories:&[String])->Vec<String>{
 
 pub const CATEGORIES:[&str;8]=["General","Interests","Preferences","Skills","Goals","Projects","Relationships","Other"];
 pub fn ranked(query:&str,memories:&[(String,u8,i64)])->Vec<String>{
- let q=words(query);if q.is_empty(){return vec![];}
+ let mut q=words(query);q.retain(|w|!matches!(w.as_str(),"please"|"explain"|"make"|"create"|"check"|"continue"|"what"|"about"|"the"|"and"|"for"|"with"|"будь"|"ласка"|"поясни"|"зроби"|"створи"|"перевір"|"далі"|"підготуй"|"про"|"що"|"для"|"пожалуйста"|"объясни"|"сделай"|"проверь"));if q.is_empty(){return vec![];}
  let mut hits:Vec<_>=memories.iter().filter_map(|(content,importance,id)|{
  // Only retain words actually present in the query, not every distinct memory word.
  let mut matched=HashSet::new();
@@ -26,12 +26,16 @@ pub fn ranked(query:&str,memories:&[(String,u8,i64)])->Vec<String>{
  
 /// Recognized follow-ups inherit the latest substantive user turn, never assistant output.
 pub fn continuation_query(query:&str,history:&[crate::inference::Message])->String{
- fn followup(s:&str)->bool{
-  let normalized=s.to_lowercase().split(|c:char|!c.is_alphanumeric()).filter(|w|!w.is_empty()).collect::<Vec<_>>().join(" ");
-  matches!(normalized.as_str(),"далі"|"давай"|"продовжуй"|"продовжити"|"перевір"|"перевір і далі"|"роби"|"ок"|"так"|"continue"|"go ahead"|"next"|"check"|"check and continue"|"yes"|"дальше"|"продолжай"|"проверь")
+ use crate::intent::{self,Intent};
+ if intent::no_memory(query)||intent::classify(query)==Intent::Acknowledge{return String::new();}
+ if intent::classify(query)!=Intent::Continue&&!intent::bare_correction(query){return query.chars().take(1500).collect();}
+ // Acknowledgments and previous generic continuations are not substantive context.
+ for m in history.iter().rev().take(32).filter(|m|m.role=="user"){
+  if m.content.trim().is_empty()||intent::bare_correction(&m.content)||matches!(intent::classify(&m.content),Intent::Continue|Intent::Acknowledge){continue;}
+  if intent::no_memory(&m.content){return String::new();}
+  return m.content.chars().take(1500).collect();
  }
- if !followup(query){return query.chars().take(1500).collect();}
- history.iter().rev().take(32).find(|m|m.role=="user"&&!followup(&m.content)&&!m.content.trim().is_empty()).map(|m|m.content.chars().take(1500).collect()).unwrap_or_default()
+ String::new()
 }
 
 #[cfg(test)]mod continuity_tests{
@@ -68,3 +72,10 @@ pub fn review_candidates(query:&str,memories:&[(String,u8,i64)])->Vec<i64>{
 }
 
 #[cfg(test)]#[test]fn ranking_keeps_distinct_overlap_and_order(){let rows=vec![("Rust rust rust".into(),90,1),("Rust GPU".into(),10,2),("unrelated".into(),100,3)];assert_eq!(ranked("Rust GPU",&rows),vec!["Rust GPU","Rust rust rust"]);assert!(ranked("",&rows).is_empty());}
+
+#[cfg(test)]mod intelligence_tests{
+ use super::*;use crate::inference::Message;
+ fn user(s:&str)->Message{Message{role:"user".into(),content:s.into()}}
+ #[test]fn acknowledgments_do_not_recall_and_continuation_skips_them(){let h=vec![user("Rust project"),user("дякую"),user("проверь")];assert_eq!(continuation_query("дякую",&h),"");assert_eq!(continuation_query("проверь",&h),"Rust project");assert_eq!(continuation_query("не так",&h),"Rust project");}
+ #[test]fn opt_out_and_generic_words(){let h=vec![user("Не використовуй пам’ять: Rust"),user("далі")];assert_eq!(continuation_query("далі",&h),"");let m=vec![("check private topic".into(),100,1),("Rust project".into(),10,2)];assert_eq!(ranked("check Rust",&m),vec!["Rust project"]);assert!(ranked("check",&m).is_empty());}
+}

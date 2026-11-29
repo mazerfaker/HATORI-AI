@@ -61,3 +61,8 @@ pub fn prepare_json(bytes:&[u8],now:u64)->Result<Output,String>{
  let input=Input{history:vec![Message{role:"user".into(),content:"Hatoriel Rust".into()},Message{role:"assistant".into(),content:"unrelated secret".into()},Message{role:"user".into(),content:"далі".into()}],options:Default::default(),memories:vec![Memory{id:1,content:"Hatoriel project".into(),importance:90},Memory{id:2,content:"unrelated secret".into(),importance:100}],profile:Default::default()};
  let out=prepare(input,100).unwrap();assert!(out.messages[0].content.contains("Hatoriel project"));assert!(!out.messages[0].content.contains("unrelated secret"));
 }
+
+#[cfg(test)]#[test]fn acknowledgement_and_memory_opt_out(){
+ let mut i=Input{history:vec![Message{role:"user".into(),content:"Дякую".into()}],options:Default::default(),memories:vec![Memory{id:1,content:"Дякую — private record".into(),importance:100}],profile:Default::default()};
+ let o=prepare(i.clone(),100).unwrap();assert!(!o.messages[0].content.contains("private record"));i.history[0].content="Не використовуй спогади: private record".into();let o=prepare(i,100).unwrap();assert!(!o.messages[0].content.contains("private record"));
+}

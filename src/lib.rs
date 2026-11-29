@@ -29,3 +29,5 @@ pub mod multimodal;
 pub mod communication;
 
 pub mod performance;
+
+pub mod intent;
