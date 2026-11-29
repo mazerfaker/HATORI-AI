@@ -14,7 +14,7 @@ final class GenerationSession {
     static String partial="",status="";
     static boolean background;
     static long revision,job=new java.security.SecureRandom().nextLong() & Long.MAX_VALUE;
-    static void start(Context context,String data,String server,String model,String sessionKey,boolean keepRunning,String replaceExpected){
+    static void start(Context context,String data,String server,String model,String sessionKey,boolean keepRunning,String replaceExpected,boolean localMode){
         if(active!=null)throw new IllegalStateException("Generation already active");
         Context app=context.getApplicationContext();
         ChatTransport transport=new ChatTransport();active=transport;background=keepRunning;
@@ -29,11 +29,12 @@ final class GenerationSession {
                 JSONObject output=new JSONObject(prepared);if(output.has("error"))throw new IllegalStateException(output.getString("error"));
                 nextMood=output.getJSONObject("mood");
                 long[] last={0};
-                reply=transport.request(server,model,output.getJSONArray("messages"),sessionKey,text->{
+                ChatTransport.Chunk chunks=text->{
                     long now=SystemClock.elapsedRealtime();
                     if(now-last[0]<100)return;last[0]=now;
                     MAIN.post(()->{if(active==transport&&!transport.isCancelled()){partial=text;revision++;}});
-                });
+                };
+                reply=localMode?LocalRuntime.request(app,output.getJSONArray("messages"),transport,chunks):transport.request(server,model,output.getJSONArray("messages"),sessionKey,chunks);
                 if(reply==null||reply.trim().isEmpty())throw new IllegalStateException("Модель повернула порожню відповідь");
             }catch(Exception|LinkageError e){error=e.getMessage()==null?e.toString():e.getMessage();}
             final String result=reply,failure=error;final JSONObject mood=nextMood;

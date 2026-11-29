@@ -1,5 +1,9 @@
 # Hatoriel — changelog
 
+## 1.0.2 — Android Offline
+- Native ARM64 JNI inference using the existing llama.cpp C++ core, bundled verified GGUF, explicit optional remote mode, import and resource profiles.
+- Cancellation and streamed UTF-8 output; APK integrity checks. Physical-device runtime QA pending.
+
 ## 1.0.1 — Offline First
 - Default to managed llama.cpp and GGUF, migrate legacy backend choice once, auto-start when files exist and poll readiness.
 - Offline CPU x64 ZIP with verified upstream runtime and starter model; real inference smoke in Windows CI. Lite packages remain available.

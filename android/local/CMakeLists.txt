@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.20)
+project(HatorielAndroidLocal LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+add_subdirectory(${LLAMA_SOURCE} llama-build EXCLUDE_FROM_ALL)
+add_library(hatoriel_local SHARED jni.cpp ../../ios/runtime/local.cpp)
+target_link_libraries(hatoriel_local PRIVATE llama log android)
+target_link_options(hatoriel_local PRIVATE "-Wl,-z,max-page-size=16384")

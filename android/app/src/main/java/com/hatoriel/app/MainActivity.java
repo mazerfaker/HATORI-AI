@@ -40,6 +40,8 @@ public final class MainActivity extends Activity {
     private Button memoryButton;
     private JSONArray history=new JSONArray();
     private String base,model;
+    private boolean localMode;
+    private Button localModeButton;
     private static String bridgeKey="",bridgeEndpoint="";
     private EditText bridgeKeyField;
     private TextView status;
@@ -77,12 +79,12 @@ public final class MainActivity extends Activity {
         draftView=label(draftText,16);draftView.setTextColor(0xfff2f2f2);draftView.setPadding(dp(12),dp(10),dp(12),dp(10));draftView.setBackgroundColor(0xff2b2b2e);draftView.setVisibility(active==null?View.GONE:View.VISIBLE);messages.addView(draftView);
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
-    private void busy(boolean value){send.setEnabled(ready&&!value&&!attaching&&attachments.items.isEmpty()&&input!=null&&input.getText().toString().trim().length()>0&&input.getText().toString().codePointCount(0,input.length())<=12000);if(attachButton!=null)attachButton.setEnabled(!value&&!attaching&&attachments.items.size()<AttachmentDraft.MAX_COUNT);stop.setEnabled(value);clear.setEnabled(!value);memoryButton.setEnabled(!value);hardwareButton.setEnabled(!value&&!importing);retry.setEnabled(ready&&!value&&history.length()>0);endpoint.setEnabled(!value);modelField.setEnabled(!value);bridgeKeyField.setEnabled(!value);importModel.setEnabled(!value&&!importing);}
+    private void busy(boolean value){send.setEnabled(ready&&!value&&!importing&&!attaching&&attachments.items.isEmpty()&&input!=null&&input.getText().toString().trim().length()>0&&input.getText().toString().codePointCount(0,input.length())<=12000);if(attachButton!=null)attachButton.setEnabled(!value&&!attaching&&attachments.items.size()<AttachmentDraft.MAX_COUNT);stop.setEnabled(value);clear.setEnabled(!value);memoryButton.setEnabled(!value);hardwareButton.setEnabled(!value&&!importing);retry.setEnabled(ready&&!value&&history.length()>0);endpoint.setEnabled(!value);modelField.setEnabled(!value);bridgeKeyField.setEnabled(!value);importModel.setEnabled(!value&&!importing);}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
         prefs=getSharedPreferences("hatoriel_chat",MODE_PRIVATE);memory=new MobileMemory(prefs);voice=new VoiceOutput(this);
-        base=prefs.getString("endpoint","http://127.0.0.1:11434");model=prefs.getString("model","qwen2.5:3b");
+        base=prefs.getString("endpoint","http://127.0.0.1:11434");model=prefs.getString("model","qwen2.5:3b");localMode=prefs.getBoolean("local_mode",true);
         try{history=new JSONArray(prefs.getString("history","[]"));}catch(JSONException ignored){history=new JSONArray();}
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setBackgroundColor(0xff1c1c1e);
         root.setPadding(dp(14),dp(12),dp(14),dp(12));
@@ -100,13 +102,14 @@ public final class MainActivity extends Activity {
         Button reminders=new Button(this);reminders.setText("Завдання");reminders.setOnClickListener(v->showReminders());
         settingsScroll=new ScrollView(this);settingsScroll.setVisibility(View.GONE);
         settings=new LinearLayout(this);settings.setOrientation(LinearLayout.VERTICAL);settingsScroll.addView(settings);root.addView(settingsScroll,new LinearLayout.LayoutParams(-1,0,1));
-        endpoint=field(base,"URL Ollama-сервера");modelField=field(model,"Назва моделі");settings.addView(endpoint);settings.addView(modelField);bridgeKeyField=field(base.equals(bridgeEndpoint)?bridgeKey:"","Ключ сеансу Hatoriel (необов’язково)");bridgeKeyField.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);bridgeKeyField.setSaveEnabled(false);settings.addView(bridgeKeyField);settings.addView(label("Для шлюзу ПК потрібен HTTPS і ключ із розділу «Пристрої». Ключ зберігається лише в оперативній пам’яті до завершення процесу.",12));
+        localModeButton=new Button(this);localModeButton.setText(localMode?"Локальний ШІ активний":"Увімкнути локальний ШІ");settings.addView(localModeButton);localModeButton.setOnClickListener(v->{if(GenerationSession.active!=null||importing)return;localMode=true;prefs.edit().putBoolean("local_mode",true).apply();bridgeKey="";bridgeEndpoint="";bridgeKeyField.setText("");localModeButton.setText("Локальний ШІ активний");status.setText("Локальний режим · без сервера");showSettings(false);});
+        endpoint=field(base,"URL зовнішнього сервера (необов’язково)");modelField=field(model,"Назва моделі");settings.addView(endpoint);settings.addView(modelField);bridgeKeyField=field(base.equals(bridgeEndpoint)?bridgeKey:"","Ключ сеансу Hatoriel (необов’язково)");bridgeKeyField.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);bridgeKeyField.setSaveEnabled(false);settings.addView(bridgeKeyField);settings.addView(label("Для шлюзу ПК потрібен HTTPS і ключ із розділу «Пристрої». Ключ зберігається лише в оперативній пам’яті до завершення процесу.",12));
         settings.addView(label("HTTP дозволено лише на цьому телефоні. HTTPS — для явно вибраного сервера. Історія надсилається на вибраний сервер.",12));
         Button save=new Button(this);save.setText("Зберегти підключення");settings.addView(save);
         config.setOnClickListener(v->showSettings(settingsScroll.getVisibility()!=View.VISIBLE));
         save.setOnClickListener(v->{if(GenerationSession.active!=null)return;String b=endpoint.getText().toString().trim(),m=modelField.getText().toString().trim(),key=bridgeKeyField.getText().toString().trim();
             try{java.net.URL url=ChatTransport.endpoint(b);if(!key.isEmpty()&&(!"https".equalsIgnoreCase(url.getProtocol())||!key.matches("[0-9a-f]{64}")))throw new IllegalArgumentException("Для ключа потрібен HTTPS та 64 hex-символи");if(m.isEmpty())throw new IllegalArgumentException("Вкажи модель");
-                new AlertDialog.Builder(this).setTitle("Підтвердити сервер").setMessage("Повідомлення, частина історії та, якщо дозволено, профіль і релевантні спогади надсилатимуться на "+b+". Продовжити?").setNegativeButton("Скасувати",null).setPositiveButton("Зберегти",(d,w)->{if(!base.equals(b))memory.setEnabled(false);base=b;model=m;bridgeKey=key;bridgeEndpoint=key.isEmpty()?"":b;prefs.edit().putString("endpoint",b).putString("model",m).apply();showSettings(false);status.setText("Сервер налаштовано (ще не перевірено)");}).show();
+                new AlertDialog.Builder(this).setTitle("Підтвердити сервер").setMessage("Повідомлення, частина історії та, якщо дозволено, профіль і релевантні спогади надсилатимуться на "+b+". Продовжити?").setNegativeButton("Скасувати",null).setPositiveButton("Зберегти",(d,w)->{if(localMode||!base.equals(b))memory.setEnabled(false);localMode=false;localModeButton.setText("Увімкнути локальний ШІ");base=b;model=m;bridgeKey=key;bridgeEndpoint=key.isEmpty()?"":b;prefs.edit().putString("endpoint",b).putString("model",m).putBoolean("local_mode",false).apply();showSettings(false);status.setText("Сервер налаштовано (ще не перевірено)");}).show();
             }catch(Exception e){status.setText(e.getMessage());}});
         EditText transferCode=field("","Одноразовий код файлу з ПК");transferCode.setSaveEnabled(false);settings.addView(transferCode);
         transferStatus=label("Файл із ПК · до 8 МіБ",12);settings.addView(transferStatus);
@@ -115,7 +118,7 @@ public final class MainActivity extends Activity {
         Button personalityButton=new Button(this);personalityButton.setText("Особистість Hatoriel");settings.addView(personalityButton);personalityButton.setOnClickListener(v->showPersonality());
         localModelStatus=label("Локальна модель: підготовка runtime",12);settings.addView(localModelStatus);
         importModel=new Button(this);importModel.setText("Імпортувати GGUF");settings.addView(importModel);
-        importModel.setOnClickListener(v->{if(importing||active!=null)return;new AlertDialog.Builder(this).setTitle("Імпорт локальної моделі").setMessage("Файл копіюється в приватне сховище Hatoriel. Попередня локальна модель буде замінена після успішного імпорту. Запуск моделі ще експериментальний і не підключений.").setNegativeButton("Скасувати",null).setPositiveButton("Обрати файл",(d,w)->{android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);intent.setType("*/*");intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);try{startActivityForResult(intent,71);}catch(android.content.ActivityNotFoundException e){status.setText("Файловий менеджер недоступний");}}).show();});
+        importModel.setOnClickListener(v->{if(importing||active!=null)return;new AlertDialog.Builder(this).setTitle("Імпорт локальної моделі").setMessage("Файл копіюється в приватне сховище Hatoriel. Попередня локальна модель буде замінена після успішного імпорту. Імпортована модель використовуватиметься замість комплектної в локальному режимі.").setNegativeButton("Скасувати",null).setPositiveButton("Обрати файл",(d,w)->{android.content.Intent intent=new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);intent.setType("*/*");intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);try{startActivityForResult(intent,71);}catch(android.content.ActivityNotFoundException e){status.setText("Файловий менеджер недоступний");}}).show();});
         refreshLocalModel();
         CheckBox background=new CheckBox(this);background.setText("Продовжувати генерацію після згортання");background.setChecked(prefs.getBoolean("background_generation",false));settings.addView(background);
         background.setOnCheckedChangeListener((b,value)->{prefs.edit().putBoolean("background_generation",value).apply();if(value&&android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS},46);});
@@ -135,7 +138,7 @@ public final class MainActivity extends Activity {
             public void beforeTextChanged(CharSequence s,int start,int c,int after){}
             public void onTextChanged(CharSequence s,int start,int before,int c){
                 int n=Character.codePointCount(s,0,s.length());count.setText(n+"/12000");count.setTextColor(n>12000?accent:0xffbcbcbc);
-                send.setEnabled(ready&&GenerationSession.active==null&&!attaching&&attachments.items.isEmpty()&&n<=12000&&!s.toString().trim().isEmpty());
+                send.setEnabled(ready&&GenerationSession.active==null&&!importing&&!attaching&&attachments.items.isEmpty()&&n<=12000&&!s.toString().trim().isEmpty());
             }
             public void afterTextChanged(android.text.Editable e){}
         });
@@ -150,7 +153,7 @@ public final class MainActivity extends Activity {
         LinearLayout nav=new LinearLayout(this);bottomNav=nav;nav.setOrientation(LinearLayout.HORIZONTAL);nav.setBackgroundColor(0xff242426);root.addView(nav);
         Button chat=new Button(this);chat.setText("Чат");chat.setOnClickListener(v->showSettings(false));
         for(Button btn:new Button[]{chat,memoryButton,hardwareButton,reminders,config}){btn.setTextSize(11);btn.setAllCaps(false);btn.setMinWidth(0);btn.setMinimumWidth(0);btn.setPadding(0,0,0,0);nav.addView(btn,new LinearLayout.LayoutParams(0,dp(52),1));}
-        try{status.setText("Rust Core "+NativeCore.version()+" · "+base);ready=true;}catch(LinkageError e){status.setText("Rust Core недоступне: "+e.getMessage());}
+        try{status.setText("Rust Core "+NativeCore.version()+" · "+(localMode?"Offline AI":base));ready=true;}catch(LinkageError e){status.setText("Rust Core недоступне: "+e.getMessage());}
         send.setOnClickListener(v->generate());stop.setOnClickListener(v->{voiceReplyJob=null;voice.stop();GenerationSession.cancel();syncSession();});
         setContentView(root);root.requestApplyInsets();render();busy(false);syncSession();MobileReminders.channel(this);
     }
@@ -208,7 +211,7 @@ public final class MainActivity extends Activity {
         }catch(Exception e){status.setText("Не вдалося відкрити особистість: "+e.getMessage());}
     }
     private void receiveTransfer(String code){
-        if(transfer!=null||receivedTransfer!=null||GenerationSession.active!=null)return;
+        if(localMode){transferStatus.setText("Для передачі файлу обери зовнішній шлюз ПК");return;}if(transfer!=null||receivedTransfer!=null||GenerationSession.active!=null)return;
         final String server=base,key=base.equals(bridgeEndpoint)?bridgeKey:"";
         if(key.isEmpty()||!code.matches("[0-9a-f]{32}")){transferStatus.setText("Збережи HTTPS-підключення до ПК та введи 32-символьний код");return;}
         new AlertDialog.Builder(this).setTitle("Отримати оригінал файлу?").setMessage("Запит до "+server+". Код одноразовий; файл перевіряється за SHA-256 перед збереженням.").setNegativeButton("Скасувати",null).setPositiveButton("Отримати",(d,w)->{
@@ -227,7 +230,7 @@ public final class MainActivity extends Activity {
     }
     private void generate(){
         if(attaching||!attachments.items.isEmpty()){status.setText("Видали вкладення перед надсиланням: аналіз ще недоступний");return;}
-        String query=input.getText().toString().trim();if(!ready||GenerationSession.active!=null||query.isEmpty())return;voice.stop();
+        String query=input.getText().toString().trim();if(!ready||importing||GenerationSession.active!=null||query.isEmpty())return;voice.stop();
         if(query.codePointCount(0,query.length())>12000){status.setText("Максимум 12000 символів");return;}
         try{append("user",query);}catch(JSONException e){status.setText(e.toString());return;}
         input.setText("");offerMemory(query);startRequest();
@@ -262,7 +265,7 @@ public final class MainActivity extends Activity {
     }
     private void startRequest(){startRequest(null);}
     private void startRequest(String replaceExpected){
-        if(GenerationSession.active!=null)return;
+        if(GenerationSession.active!=null||importing)return;
         int end=history.length()-(replaceExpected==null?0:1);
         JSONArray context=new JSONArray();for(int i=Math.max(0,end-32);i<end;i++)context.put(history.opt(i));
         // Bound the JNI input while retaining the newest user message.
@@ -274,7 +277,7 @@ public final class MainActivity extends Activity {
         if(!MobileReminders.permitted(this))keep=false;
         try{
             voice.stop();voiceReplyJob=null;
-            GenerationSession.start(this,data,server,selectedModel,server.equals(bridgeEndpoint)?bridgeKey:"",keep,replaceExpected);
+            GenerationSession.start(this,data,server,selectedModel,server.equals(bridgeEndpoint)?bridgeKey:"",keep,replaceExpected,localMode);
             if(voiceMode&&foreground)voiceReplyJob=GenerationSession.job;
             if(keep){try{startForegroundService(new android.content.Intent(this,GenerationService.class).putExtra("job",GenerationSession.job));}catch(RuntimeException e){GenerationSession.background=false;GenerationSession.status="Фоновий сервіс недоступний; генерація лише у відкритому чаті";GenerationSession.revision++;}}
             syncSession();
@@ -309,7 +312,7 @@ public final class MainActivity extends Activity {
         if(active!=null)return;
         ScrollView sv=new ScrollView(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(20),dp(8),dp(20),dp(8));sv.addView(panel);
         CheckBox use=new CheckBox(this);use.setText("Використовувати пам’ять у відповідях");use.setChecked(memory.enabled());panel.addView(use);
-        use.setOnCheckedChangeListener((b,checked)->{if(!checked){memory.setEnabled(false);return;}new AlertDialog.Builder(this).setTitle("Дозволити контекст пам’яті?").setMessage("Релевантні спогади та профіль передаватимуться вибраному AI-серверу: "+base).setNegativeButton("Ні",(d,w)->use.setChecked(false)).setPositiveButton("Дозволити",(d,w)->memory.setEnabled(true)).setOnCancelListener(d->use.setChecked(false)).show();});
+        use.setOnCheckedChangeListener((b,checked)->{if(!checked){memory.setEnabled(false);return;}new AlertDialog.Builder(this).setTitle("Дозволити контекст пам’яті?").setMessage(localMode?"Релевантні спогади та профіль використовуватимуться локально на телефоні.":"Релевантні спогади та профіль передаватимуться вибраному AI-серверу: "+base).setNegativeButton("Ні",(d,w)->use.setChecked(false)).setPositiveButton("Дозволити",(d,w)->memory.setEnabled(true)).setOnCancelListener(d->use.setChecked(false)).show();});
         CheckBox suggest=new CheckBox(this);suggest.setText("Пропонувати нові спогади");suggest.setChecked(memory.suggestions());panel.addView(suggest);suggest.setOnCheckedChangeListener((b,checked)->memory.setSuggestions(checked));
         Button notes=new Button(this);notes.setText("Запропонувати підсумок розмови");notes.setEnabled(memory.suggestions());panel.addView(notes);
         Button add=new Button(this);add.setText("Додати спогад");panel.addView(add);
@@ -399,14 +402,14 @@ public final class MainActivity extends Activity {
         if(active!=null||importing)return;
         ScrollView sv=new ScrollView(this);LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(20),dp(8),dp(20),dp(8));sv.addView(panel);
         TextView report=label("",14);panel.addView(report);
-        panel.addView(label("Профіль майбутнього локального runtime",14));
+        panel.addView(label("Профіль локального AI-рушія",14));
         Spinner mode=new Spinner(this);String[] profiles={"Eco","Balanced","Performance"};
         mode.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,profiles));
         String saved=prefs.getString("runtime_profile","Balanced");mode.setSelection("Eco".equals(saved)?0:"Performance".equals(saved)?2:1);panel.addView(mode);
         Runnable refresh=()->{try{
             DeviceProfile d=DeviceProfile.read(this);String profile=String.valueOf(mode.getSelectedItem());
             java.io.File file=ModelImport.selected(this);long size=file.isFile()?file.length():0;
-            report.setText(d.device+"\nSoC: "+d.soc+"\nCPU: "+d.cores+" доступних логічних ядер\nARM64: "+(d.arm64?"так":"ні")+"\nRAM: "+gib(d.totalRam)+" · доступно "+gib(d.availableRam)+"\nВільне сховище: "+gib(d.storage)+"\nЕнергозбереження: "+(d.powerSave?"увімкнено":"вимкнено")+"\nТермальний статус: "+(d.thermal<0?"невідомий":String.valueOf(d.thermal))+"\n\n"+d.recommendation()+"\n\nGGUF: "+(size>0?gib(size):"немає")+"\nОрієнтовна RAM: "+(size>0?gib(DeviceProfile.estimate(size,DeviceProfile.context(profile))):"—")+"\nБюджет RAM: "+gib(d.budget())+"\n"+d.warning(size,profile)+"\n\nПотоки: "+DeviceProfile.threads(d.cores,profile)+" · контекст: "+DeviceProfile.context(profile)+"\nПрофіль поки не керує генерацією.");
+            report.setText(d.device+"\nSoC: "+d.soc+"\nCPU: "+d.cores+" доступних логічних ядер\nARM64: "+(d.arm64?"так":"ні")+"\nRAM: "+gib(d.totalRam)+" · доступно "+gib(d.availableRam)+"\nВільне сховище: "+gib(d.storage)+"\nЕнергозбереження: "+(d.powerSave?"увімкнено":"вимкнено")+"\nТермальний статус: "+(d.thermal<0?"невідомий":String.valueOf(d.thermal))+"\n\n"+d.recommendation()+"\n\nGGUF: "+(size>0?gib(size):"немає")+"\nОрієнтовна RAM: "+(size>0?gib(DeviceProfile.estimate(size,DeviceProfile.context(profile))):"—")+"\nБюджет RAM: "+gib(d.budget())+"\n"+d.warning(size,profile)+"\n\nПотоки: "+DeviceProfile.threads(d.cores,profile)+" · контекст: "+DeviceProfile.context(profile)+"\nПрофіль керує потоками CPU та розміром контексту.");
         }catch(Exception e){report.setText("Діагностика недоступна: "+e.getMessage());}};
         mode.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){prefs.edit().putString("runtime_profile",profiles[pos]).apply();refresh.run();}public void onNothingSelected(android.widget.AdapterView<?> p){}});
         Button scan=new Button(this);scan.setText("Оновити діагностику");panel.addView(scan);scan.setOnClickListener(v->refresh.run());
@@ -441,7 +444,7 @@ public final class MainActivity extends Activity {
         add.setOnClickListener(v->{try{MobileReminders.add(this,text.getText().toString(),Integer.parseInt(minutes.getText().toString()));text.setText("");refresh.run();}catch(Exception e){text.setError(e.getMessage());}});
         refresh.run();new AlertDialog.Builder(this).setTitle("Нагадування Hatoriel").setView(sv).setPositiveButton("Закрити",null).show();
     }
-    private void refreshLocalModel(){try{java.io.File file=ModelImport.selected(this);localModelStatus.setText(file.isFile()?String.format(java.util.Locale.ROOT,"GGUF: %.2f GiB · імпортовано, запуск ще недоступний",file.length()/1073741824.0):"GGUF не імпортовано");}catch(java.io.IOException e){localModelStatus.setText(e.getMessage());}}
-    @Override protected void onActivityResult(int request,int result,android.content.Intent data){super.onActivityResult(request,result,data);if(request==SAVE_TRANSFER){FileTransfer.Received file=receivedTransfer;receivedTransfer=null;if(result==RESULT_OK&&file!=null&&data!=null&&data.getData()!=null){android.net.Uri dest=data.getData();new Thread(()->{String message;try(java.io.OutputStream out=getContentResolver().openOutputStream(dest,"wt")){if(out==null)throw new java.io.IOException("Cannot open destination");out.write(file.bytes);message="Файл записано";}catch(Exception e){message="Помилка збереження; можливий неповний файл: "+e.getMessage();}final String m=message;runOnUiThread(()->{if(!destroyed)transferStatus.setText(m);});},"hatoriel-save-transfer").start();}else transferStatus.setText("Збереження скасовано");return;}if(request==ATTACH){if(result==RESULT_OK&&data!=null&&data.getData()!=null)importAttachment(data.getData());return;}if(request==DICTATION){externalDictation=false;updateVoiceState();if(result==RESULT_OK&&data!=null&&GenerationSession.active==null){java.util.ArrayList<String> values=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);if(values!=null&&!values.isEmpty()&&values.get(0)!=null){String old=input.getText().toString(),next=old.isEmpty()?values.get(0):old+" "+values.get(0);int n=next.codePointCount(0,next.length());if(n>12000)next=next.substring(0,next.offsetByCodePoints(0,12000));input.setText(next);input.setSelection(next.length());status.setText("Чернетка готова");}}return;}if(request!=71||result!=RESULT_OK||data==null||data.getData()==null||importing)return;android.net.Uri uri=data.getData();importing=true;importModel.setEnabled(false);hardwareButton.setEnabled(false);localModelStatus.setText("Імпорт GGUF…");android.content.Context app=getApplicationContext();importWorker=new Thread(()->{String failure=null;try{ModelImport.copy(app,uri);}catch(Exception e){failure=e.getMessage();}final String error=failure;runOnUiThread(()->{if(destroyed)return;importing=false;importModel.setEnabled(active==null);hardwareButton.setEnabled(active==null);if(error==null)refreshLocalModel();else localModelStatus.setText("Імпорт: "+error);});},"hatoriel-model-import");importWorker.start();}
+    private void refreshLocalModel(){try{java.io.File file=ModelImport.selected(this);localModelStatus.setText(file.isFile()?String.format(java.util.Locale.ROOT,"GGUF: %.2f GiB · імпортовано",file.length()/1073741824.0):"Комплектна GGUF · копіюється при першому запиті");}catch(java.io.IOException e){localModelStatus.setText(e.getMessage());}}
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data){super.onActivityResult(request,result,data);if(request==SAVE_TRANSFER){FileTransfer.Received file=receivedTransfer;receivedTransfer=null;if(result==RESULT_OK&&file!=null&&data!=null&&data.getData()!=null){android.net.Uri dest=data.getData();new Thread(()->{String message;try(java.io.OutputStream out=getContentResolver().openOutputStream(dest,"wt")){if(out==null)throw new java.io.IOException("Cannot open destination");out.write(file.bytes);message="Файл записано";}catch(Exception e){message="Помилка збереження; можливий неповний файл: "+e.getMessage();}final String m=message;runOnUiThread(()->{if(!destroyed)transferStatus.setText(m);});},"hatoriel-save-transfer").start();}else transferStatus.setText("Збереження скасовано");return;}if(request==ATTACH){if(result==RESULT_OK&&data!=null&&data.getData()!=null)importAttachment(data.getData());return;}if(request==DICTATION){externalDictation=false;updateVoiceState();if(result==RESULT_OK&&data!=null&&GenerationSession.active==null){java.util.ArrayList<String> values=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);if(values!=null&&!values.isEmpty()&&values.get(0)!=null){String old=input.getText().toString(),next=old.isEmpty()?values.get(0):old+" "+values.get(0);int n=next.codePointCount(0,next.length());if(n>12000)next=next.substring(0,next.offsetByCodePoints(0,12000));input.setText(next);input.setSelection(next.length());status.setText("Чернетка готова");}}return;}if(request!=71||result!=RESULT_OK||data==null||data.getData()==null||importing)return;android.net.Uri uri=data.getData();importing=true;busy(false);importModel.setEnabled(false);hardwareButton.setEnabled(false);localModelStatus.setText("Імпорт GGUF…");android.content.Context app=getApplicationContext();importWorker=new Thread(()->{String failure=null;try{ModelImport.copy(app,uri);}catch(Exception e){failure=e.getMessage();}final String error=failure;runOnUiThread(()->{if(destroyed)return;importing=false;busy(active!=null);importModel.setEnabled(active==null);hardwareButton.setEnabled(active==null);if(error==null)refreshLocalModel();else localModelStatus.setText("Імпорт: "+error);});},"hatoriel-model-import");importWorker.start();}
     @Override protected void onDestroy(){destroyed=true;if(transfer!=null)transfer.cancel();transfer=null;receivedTransfer=null;if(attachmentWorker!=null)attachmentWorker.interrupt();attachments.items.clear();if(voice!=null)voice.close();if(importWorker!=null)importWorker.interrupt();sessionHandler.removeCallbacks(sessionWatch);if(isFinishing()&&!GenerationSession.background)GenerationSession.cancel();super.onDestroy();}
 }

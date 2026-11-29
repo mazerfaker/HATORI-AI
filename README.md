@@ -1,11 +1,11 @@
-# Hatoriel — v1.0.1 Offline First
+# Hatoriel — v1.0.2 Android Offline
 
 Native assistant with a local-first architecture, Crimson Core avatar, seven configurable personality traits, four modes, approved memory, conversation history, voice features and reminders.
 
 ## Installation and builds
 
 - Windows: download the **Hatoriel-Windows-Offline** artifact, extract its complete ZIP and run hatori_ai.exe. It includes llama.cpp CPU x64 and Qwen2.5-0.5B-Instruct GGUF; no Ollama or separate model download. Lite EXE/installer/portable artifacts require separately supplied runtime and model. Legacy Ollama-specific integrations remain optional only.
-- Android: ARM64 debug APK, configured compatible server required for chat; GGUF import alone is not local inference.
+- Android: ARM64 debug APK includes llama.cpp JNI and a starter GGUF. Local mode is default, optional remote mode requires explicit consent. First query copies the bundled model into private storage; import replaces the selected model, not the bundled fallback. Physical-device testing pending.
 - iOS: simulator and unsigned device app archives. Device installation requires signing; no App Store release. Local runtime support depends on compatible model/device.
 - Open the Actions run for the desired platform; download the named artifact after the run succeeds.
 

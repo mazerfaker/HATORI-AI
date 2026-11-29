@@ -13,7 +13,7 @@ env:
 jobs:
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -59,6 +59,8 @@ jobs:
           cargo build --manifest-path android/native/Cargo.toml --target aarch64-linux-android --release
           mkdir -p android/app/src/main/jniLibs/arm64-v8a
           cp android/native/target/aarch64-linux-android/release/libhatoriel_android.so android/app/src/main/jniLibs/arm64-v8a/
+      - name: Build offline ARM64 JNI runtime and bundled model
+        run: bash android/local/build.sh
       - name: Run Android JVM regression tests and lint
         run: gradle -p android --no-daemon testDebugUnitTest lintDebug
       - name: Upload Android test reports
@@ -87,6 +89,8 @@ jobs:
           grep -F "package: name='com.hatoriel.app' versionCode='$code' versionName='$version'" android/APK_QA.txt
           unzip -t "$APK"
           unzip -p "$APK" lib/arm64-v8a/libhatoriel_android.so | cmp - android/app/src/main/jniLibs/arm64-v8a/libhatoriel_android.so
+          unzip -p "$APK" lib/arm64-v8a/libhatoriel_local.so | cmp - android/app/src/main/jniLibs/arm64-v8a/libhatoriel_local.so
+          unzip -p "$APK" assets/qwen2.5-0.5b-instruct-q4_k_m.gguf | sha256sum | grep -F 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db
       - name: APK checksums
         run: sha256sum android/app/build/outputs/apk/debug/*.apk android/app/src/main/jniLibs/arm64-v8a/libhatoriel_android.so > android/SHA256SUMS.txt
       - uses: actions/upload-artifact@v5
