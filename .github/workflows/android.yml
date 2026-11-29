@@ -73,8 +73,8 @@ jobs:
             android/app/build/reports/lint-results-debug.*
             android/app/build/test-results/
           if-no-files-found: warn
-      - name: Assemble debug APK
-        run: gradle -p android --no-daemon assembleDebug
+      - name: Assemble debug APK with large-asset heap
+        run: gradle -p android --no-daemon --max-workers=2 assembleDebug --stacktrace
       - name: Verify candidate APK
         shell: bash
         run: |
@@ -91,14 +91,17 @@ jobs:
           unzip -p "$APK" lib/arm64-v8a/libhatoriel_android.so | cmp - android/app/src/main/jniLibs/arm64-v8a/libhatoriel_android.so
           unzip -p "$APK" lib/arm64-v8a/libhatoriel_local.so | cmp - android/app/src/main/jniLibs/arm64-v8a/libhatoriel_local.so
           unzip -p "$APK" assets/qwen2.5-0.5b-instruct-q4_k_m.gguf | sha256sum | grep -F 74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db
+          python3 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.getinfo("assets/qwen2.5-0.5b-instruct-q4_k_m.gguf").compress_type == zipfile.ZIP_STORED, "GGUF must remain uncompressed"' "$APK"
       - name: APK checksums
-        run: sha256sum android/app/build/outputs/apk/debug/*.apk android/app/src/main/jniLibs/arm64-v8a/libhatoriel_android.so > android/SHA256SUMS.txt
+        run: sha256sum android/app/build/outputs/apk/debug/*.apk android/app/src/main/jniLibs/arm64-v8a/libhatoriel_android.so android/app/src/main/jniLibs/arm64-v8a/libhatoriel_local.so > android/SHA256SUMS.txt
       - uses: actions/upload-artifact@v5
         with:
           name: Hatoriel-Android-ARM64-Debug
+          compression-level: 0
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/src/main/jniLibs/arm64-v8a/libhatoriel_android.so
+            android/app/src/main/jniLibs/arm64-v8a/libhatoriel_local.so
             android/SHA256SUMS.txt
             android/APK_QA.txt
           if-no-files-found: error
