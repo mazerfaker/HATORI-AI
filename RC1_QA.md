@@ -13,4 +13,4 @@ Baseline: v0.9.7 passed Windows/Android/iOS CI for 9527068d. No new product feat
 - Real previous-version installer upgrade, GUI startup, persistence on a user PC, uninstall with actual user data, real models and voice, mobile devices and production signing.
 - Debug Android APK and unsigned iOS archives remain development distributions.
 - Security limitations in SECURITY_REVIEW_096.md remain; no independent pentest or full disk encryption.
-- Candidate CI pending; do not mark as passed until all three workflows succeed.
+- Candidate CI confirmed successful: Windows 46287797627, Android 46287797631, iOS 46287797624. Windows RC1 package smoke test passed.

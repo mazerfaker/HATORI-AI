@@ -42,3 +42,6 @@ Baseline v0.9.6 all CI passed. Desktop retry does not repeat emotion observation
 
 ## v0.9.8 RC1
 Feature freeze. See RC1_QA.md. Added legacy on-disk SQLite migration regression, chat rename validation, Windows package smoke and portable ZIP checksum. CI pending.
+
+## v0.9.9 RC2
+RC1 passed all CI and Windows package smoke. RC2 adds previous installer upgrade, mobile package checks and explicit missing chat errors. See RC2_QA.md. CI pending; no manual runtime testing claimed.

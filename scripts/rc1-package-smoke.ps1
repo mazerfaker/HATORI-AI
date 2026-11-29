@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$Installer,[Parameter(Mandatory=$true)][string]$Exe,[Parameter(Mandatory=$true)][string]$PortableZip)
+param([Parameter(Mandatory=$true)][string]$Installer,[Parameter(Mandatory=$true)][string]$Exe,[Parameter(Mandatory=$true)][string]$PortableZip,[string]$PreviousInstaller = "")
 $ErrorActionPreference = 'Stop'
 $root = Join-Path ([System.IO.Path]::GetTempPath()) ('Hatoriel-RC-' + [guid]::NewGuid().ToString('N'))
 $install = Join-Path $root 'installed'
@@ -8,17 +8,29 @@ function Assert-Hash($path) {
     if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing file: $path" }
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash -ne $expected) { throw "EXE hash mismatch: $path" }
 }
-function Invoke-Setup {
+function Invoke-Setup([string]$SetupPath = $Installer) {
     $setupArgs = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/TASKS=""',('/DIR="' + $install + '"'),('/LOG="' + (Join-Path $root 'setup.log') + '"'))
-    $p = Start-Process -FilePath $Installer -ArgumentList $setupArgs -Wait -PassThru
+    $p = Start-Process -FilePath $SetupPath -ArgumentList $setupArgs -Wait -PassThru
     if ($p.ExitCode -ne 0) { throw "Installer exited $($p.ExitCode)" }
 }
 try {
     New-Item -ItemType Directory -Path $root -Force | Out-Null
-    Invoke-Setup
-    Assert-Hash (Join-Path $install 'hatori_ai.exe')
     $marker = Join-Path $install 'rc-preserve.txt'
-    Set-Content -LiteralPath $marker -Value 'preserve'
+    if ($PreviousInstaller) {
+        Invoke-Setup $PreviousInstaller
+        $oldExe = Join-Path $install 'hatori_ai.exe'
+        if (!(Test-Path -LiteralPath $oldExe)) { throw 'Previous EXE missing' }
+        if ((Get-FileHash -Algorithm SHA256 -LiteralPath $oldExe).Hash -eq $expected) { throw 'Previous EXE unexpectedly identical to candidate' }
+        Set-Content -LiteralPath $marker -Value 'preserve'
+        Invoke-Setup
+        Assert-Hash $oldExe
+        if (!(Test-Path -LiteralPath $marker)) { throw 'Upgrade removed unrelated file' }
+        Write-Output 'PASS: RC1 installer to RC2 installer upgrade and EXE hash.'
+    } else {
+        Invoke-Setup
+        Assert-Hash (Join-Path $install 'hatori_ai.exe')
+        Set-Content -LiteralPath $marker -Value 'preserve'
+    }
     Invoke-Setup
     Assert-Hash (Join-Path $install 'hatori_ai.exe')
     if (!(Test-Path -LiteralPath $marker)) { throw 'Reinstall removed unrelated file' }

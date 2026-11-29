@@ -57,6 +57,22 @@ jobs:
           ditto -c -k --keepParent ios/build/HatorielLocal.xcframework ios/build/artifacts/HatorielLocal.xcframework.zip
           cp ios/build/llama-LICENSE.txt ios/build/artifacts/
           (cd ios/build/artifacts && shasum -a 256 *.zip > SHA256SUMS.txt)
+      - name: Verify candidate iOS packages
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^[[:space:]]*MARKETING_VERSION: "\([^"]*\)".*/\1/p' ios/project.yml)
+          build=$(sed -n 's/^[[:space:]]*CURRENT_PROJECT_VERSION: "\([^"]*\)".*/\1/p' ios/project.yml)
+          test -n "$version" && test -n "$build"
+          for app in ios/build/derived-sim/Build/Products/Debug-iphonesimulator/Hatoriel.app ios/build/derived-device/Build/Products/Debug-iphoneos/Hatoriel.app; do
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = com.hatoriel.app
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = "$version"
+            test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$build"
+            test -s "$app/Hatoriel"
+          done
+          cd ios/build/artifacts
+          shasum -a 256 -c SHA256SUMS.txt
+          for archive in *.zip; do unzip -tq "$archive"; done
+          printf 'Verified metadata, bundle executables and ZIP checksums: %s (%s)\n' "$version" "$build" > IOS_QA.txt
       - uses: actions/upload-artifact@v5
         with:
           name: Hatoriel-iOS-Foundation

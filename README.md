@@ -1,4 +1,4 @@
-# Hatoriel — v0.9.8 Release Candidate 1
+# Hatoriel — v0.9.9 Release Candidate 2
 
 Native assistant with a local-first architecture, Crimson Core avatar, seven configurable personality traits, four modes, approved memory, conversation history, voice features and reminders.
 
@@ -15,7 +15,7 @@ Windows saves data in %LOCALAPPDATA%/HATORI_AI/memory.sqlite3 (portable: data/).
 
 ## Release candidate scope
 
-Personality, adaptive communication, memory and proactive features from v0.8.x are retained. See RELEASE_GATES.md and RC1_QA.md for verification gates and platform limitations. Build success is not evidence of physical-device runtime behavior or model response quality.
+Personality, adaptive communication, memory and proactive features from v0.8.x are retained. See RELEASE_GATES.md, RC1_QA.md and RC2_QA.md for verification gates and platform limitations. Build success is not evidence of physical-device runtime behavior or model response quality.
 
 ## Build from source
 

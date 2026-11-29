@@ -18,3 +18,6 @@ CI success is not a substitute for these manual tests. iOS unsigned builds are n
 
 ## v0.9.8 RC1 additions
 See RC1_QA.md. Baseline v0.9.7 passed all three CI workflows. Candidate packaging and migration tests pending; actual older installer upgrade and physical device checks remain open.
+
+## v0.9.9 RC2 additions
+RC1 CI confirmed successful on all three platforms, including Windows package smoke. See RC2_QA.md. RC2 introduces exact previous installer upgrade smoke and mobile artifact metadata/integrity checks. Candidate results pending. Manual release gates remain open.
