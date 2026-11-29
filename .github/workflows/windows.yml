@@ -61,6 +61,18 @@ jobs:
           Set-Content portable/models/README.txt 'Place GGUF models here.'
           Set-Content portable/runtime/README.txt 'Place compatible llama-server.exe and its DLLs here.'
           Set-Content portable/README.txt 'Extract the entire folder. Close HATORI before moving it. Data is stored locally in data. Models and runtime are not included.'
+      - name: Beta release checksums
+        shell: pwsh
+        run: |
+          $files = @(Get-Item target/release/hatori_ai.exe) + @(Get-ChildItem dist/*-Setup.exe)
+          $files | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content -Encoding ascii SHA256SUMS.txt
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Hatoriel-Windows-Beta-QA
+          path: |
+            SHA256SUMS.txt
+            BETA_QA.md
+          if-no-files-found: error
       - uses: actions/upload-artifact@v5
         with:
           name: Hatoriel-Windows-Portable

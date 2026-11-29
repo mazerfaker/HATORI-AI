@@ -1,5 +1,5 @@
 #ifndef AppVersion
-#define AppVersion "0.2.5"
+#define AppVersion "0.9.0"
 #endif
 [Setup]
 AppId=HATORI-AI-Desktop

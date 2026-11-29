@@ -56,6 +56,7 @@ jobs:
           ditto -c -k --keepParent ios/build/HatorielCore.xcframework ios/build/artifacts/HatorielCore.xcframework.zip
           ditto -c -k --keepParent ios/build/HatorielLocal.xcframework ios/build/artifacts/HatorielLocal.xcframework.zip
           cp ios/build/llama-LICENSE.txt ios/build/artifacts/
+          (cd ios/build/artifacts && shasum -a 256 *.zip > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v5
         with:
           name: Hatoriel-iOS-Foundation

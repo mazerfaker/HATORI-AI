@@ -1,28 +1,22 @@
-# HATORI AI — Genesis 0.1.0
+# Hatoriel — v0.9.0 Personal AI Companion Beta
 
-Нативний прототип Rust/egui. Windows 10/11. Не містить ваг моделі або готового EXE.
+Native assistant with a local-first architecture, Crimson Core avatar, seven configurable personality traits, four modes, approved memory, conversation history, voice features and reminders.
 
-## Запуск
-1. Встановити Rust stable MSVC (https://rustup.rs/) та Visual Studio Build Tools з Desktop development with C++.
-2. Встановити Ollama (https://ollama.com/download/windows), запустити його.
-3. У PowerShell: `ollama pull qwen2.5:3b`.
-4. Запустити BUILD_WINDOWS.bat. Перший запуск Cargo потребує інтернету. EXE буде в target/release.
-5. У Models можна вибрати іншу встановлену модель.
+## Installation and builds
 
-## Реалізовано у вихідному коді
-- Нативний темний UI, анімоване ядро, потоковий чат через локальний Ollama.
-- SQLite історія, ручне додавання спогадів, налаштування профілю.
-- 4 режими як текстові інструкції моделі; не автономні агенти.
-- UA/EN часткова локалізація; діагностика помилок у статусі.
-- Профіль 90/80/90/90/90/80/70. Значення є підказками моделі, не вимірюваними емоціями.
-- Дані: %LOCALAPPDATA%/HATORI_AI/memory.sqlite3. Не зашифровані. Спогади передаються локальній моделі. Для повного скидання закрити програму та видалити базу.
+- Windows: GitHub Actions provides an EXE, Inno Setup installer and portable package. Install and start Ollama, then pull a compatible local model (e.g. `ollama pull qwen2.5:3b`), or configure a compatible local llama-server and GGUF model. Model weights and external runtimes are not bundled.
+- Android: ARM64 debug APK, configured compatible server required for chat; GGUF import alone is not local inference.
+- iOS: simulator and unsigned device app archives. Device installation requires signing; no App Store release. Local runtime support depends on compatible model/device.
+- Open the Actions run for the desired platform; download the named artifact after the run succeeds.
 
-## QA / обмеження
-Rust/Cargo та Windows недоступні у середовищі створення, тому компіляцію та runtime не перевірено. Cargo.lock ще не створено. Не заявляємо готову збірку. Немає голосу, автоматичного навчання, моніторингу ресурсів, керування ОС, файлового журналу, видалення окремих спогадів. Модель не отримує інструментів виконання команд. Перевірити cargo check, запуск, кирилицю, відповіді, відновлення історії, помилки при вимкненому Ollama. Після встановлення моделі чат може працювати без інтернету.
+## Data and privacy
 
-## v0.1.1 — Stability & Desktop Presence
-- Windows tray: Open, Toggle avatar, Exit; double-click restores. Minimize/close hides when enabled and tray initialization succeeds.
-- Separate transparent always-on-top animated geometric avatar, draggable, Open/Hide buttons. Toggle persisted in SQLite. Existing config migrated via serde defaults.
-- Model-list errors no longer reset chat generation state.
-- Windows compilation and runtime behavior are NOT verified; Rust toolchain unavailable in development environment. Test tray restore with avatar disabled, close/minimize, exit, restart settings, and generation while hidden. Avatar is procedural placeholder, not final character art.
-- Update by copying Cargo.toml and src files over previous project; keep Cargo.lock and target if present. Cargo may update lock for new dependency.
+Windows saves data in %LOCALAPPDATA%/HATORI_AI/memory.sqlite3 (portable: data/). The desktop database is not encrypted at rest. Close the application and copy the entire data folder before updating. Mobile memory transfer uses an explicit encrypted package; it is not automatic history sync. Remote model endpoints receive chat context according to the app's settings. Do not confuse loopback transport with a guarantee that a configured model service never contacts external servers.
+
+## Beta scope
+
+Personality, adaptive communication, memory and proactive features from v0.8.x are retained. See BETA_QA.md for verification gates and platform limitations. Build success is not evidence of physical-device runtime behavior or model response quality.
+
+## Build from source
+
+Windows: Rust stable MSVC and Visual Studio Build Tools (C++); use BUILD_WINDOWS.bat or cargo build --release. Android and iOS use their existing CI workflows. First build requires dependencies. See earlier version notes in the repository for detailed feature history.

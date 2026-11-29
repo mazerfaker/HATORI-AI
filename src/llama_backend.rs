@@ -11,13 +11,13 @@ impl Backend for Llama {
  }
  fn models(&self)->Result<Vec<String>,String>{
  (||->Result<Vec<String>,Box<dyn std::error::Error>>{
- let v:serde_json::Value=reqwest::blocking::Client::builder().timeout(Duration::from_secs(5)).build()?.get("http://127.0.0.1:8080/v1/models").send()?.error_for_status()?.json()?;
+ let v:serde_json::Value=reqwest::blocking::Client::builder().no_proxy().redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(5)).build()?.get("http://127.0.0.1:8080/v1/models").send()?.error_for_status()?.json()?;
  Ok(v["data"].as_array().into_iter().flatten().filter_map(|m|m["id"].as_str().map(str::to_owned)).collect())
  })().map_err(|e|e.to_string())
  }
 }
-fn decode(reader:impl BufRead,emit:&mut dyn FnMut(String)->bool)->Result<(),Box<dyn std::error::Error>>{
- for line in reader.lines(){let line=line?;let Some(data)=line.strip_prefix("data:") else{continue;};let data=data.trim();if data=="[DONE]"{return Ok(());}
+fn decode(mut reader:impl BufRead,emit:&mut dyn FnMut(String)->bool)->Result<(),Box<dyn std::error::Error>>{
+ while let Some(line)=crate::inference::bounded_line(&mut reader)?{let Some(data)=line.strip_prefix("data:") else{continue;};let data=data.trim();if data=="[DONE]"{return Ok(());}
  let v:serde_json::Value=serde_json::from_str(data)?;
  if !v["error"].is_null(){return Err(v["error"].to_string().into());}
  if let Some(s)=v["choices"][0]["delta"]["content"].as_str(){if !emit(s.to_owned()){return Err("Generation cancelled".into());}}

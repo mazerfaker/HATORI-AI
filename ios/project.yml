@@ -5,8 +5,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.8.9"
-    CURRENT_PROJECT_VERSION: "90"
+    MARKETING_VERSION: "0.9.0"
+    CURRENT_PROJECT_VERSION: "91"
 targets:
   Hatoriel:
     type: application

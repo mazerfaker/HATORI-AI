@@ -73,10 +73,13 @@ jobs:
           if-no-files-found: warn
       - name: Assemble debug APK
         run: gradle -p android --no-daemon assembleDebug
+      - name: Beta APK checksums
+        run: sha256sum android/app/build/outputs/apk/debug/*.apk android/app/src/main/jniLibs/arm64-v8a/libhatoriel_android.so > android/SHA256SUMS.txt
       - uses: actions/upload-artifact@v5
         with:
           name: Hatoriel-Android-ARM64-Debug
           path: |
             android/app/build/outputs/apk/debug/*.apk
             android/app/src/main/jniLibs/arm64-v8a/libhatoriel_android.so
+            android/SHA256SUMS.txt
           if-no-files-found: error

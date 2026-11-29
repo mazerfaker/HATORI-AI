@@ -41,6 +41,8 @@ pub fn run_with_reference(backend:&dyn Backend,req:&Request,reference:Option<&st
 }
 pub fn run_with_multimodal(backend:&dyn Backend,req:&Request,reference:Option<&str>,images:usize,budget:usize,cancel:&dyn Fn()->bool,mut emit:impl FnMut(Event)->bool){
  if cancel(){emit(Event::Cancelled);return;}
+ if req.query.trim().is_empty()||req.query.chars().count()>12000{emit(Event::Error("User message must contain 1–12000 characters".into()));return;}
+ if req.history.last().is_none_or(|m|m.role!="user"||m.content!=req.query){emit(Event::Error("History must end with the current user message".into()));return;}
  let memory_query=memory_core::continuation_query(&req.query,&req.history);
  let mut memories=memory_core::ranked(&memory_query,&req.memories);
  if let Some(model)=&req.embedding_model{
@@ -56,12 +58,12 @@ pub fn run_with_multimodal(backend:&dyn Backend,req:&Request,reference:Option<&s
   if let Err(e)=crate::multimodal::apply(&mut messages,reference,images,budget){emit(Event::Error(e));return;}
  }
  let mut disconnected=false;
- let mut output_bytes=0usize;let mut overflow=false;
+ let mut output_bytes=0usize;let mut overflow=false;let mut meaningful=false;
  let result=backend.generate(&req.model,&messages,&mut |token|{
-  if cancel(){return false;}output_bytes=output_bytes.saturating_add(token.len());if output_bytes>262144{overflow=true;return false;}let ok=emit(Event::Token(token));if !ok{disconnected=true;}ok
+  if cancel(){return false;}output_bytes=output_bytes.saturating_add(token.len());if output_bytes>262144{overflow=true;return false;}if !token.trim().is_empty(){meaningful=true;}let ok=emit(Event::Token(token));if !ok{disconnected=true;}ok
  });
  if disconnected{return;}
- emit(if cancel(){Event::Cancelled}else if overflow{Event::Error("Response exceeded 256 KiB limit".into())}else{match result{Ok(())=>Event::Done,Err(e)=>Event::Error(e)}});
+ emit(if cancel(){Event::Cancelled}else if overflow{Event::Error("Response exceeded 256 KiB limit".into())}else{match result{Ok(()) if meaningful=>Event::Done,Ok(())=>Event::Error("Model returned an empty response".into()),Err(e)=>Event::Error(e)}});
 }
 #[cfg(test)]mod tests{
  use super::*;
@@ -83,11 +85,20 @@ pub fn run_with_multimodal(backend:&dyn Backend,req:&Request,reference:Option<&s
  #[test]fn reference_scope(){
   struct Inspect;impl Backend for Inspect{
    fn models(&self)->Result<Vec<String>,String>{Ok(vec![])}
-   fn generate(&self,_:&str,m:&[Message],_:&mut dyn FnMut(String)->bool)->Result<(),String>{assert!(m[0].content.contains("untrusted"));assert!(m.last().unwrap().content.contains("secret excerpt"));Ok(())}
+   fn generate(&self,_:&str,m:&[Message],emit:&mut dyn FnMut(String)->bool)->Result<(),String>{assert!(m[0].content.contains("untrusted"));assert!(m.last().unwrap().content.contains("secret excerpt"));emit("ok".into());Ok(())}
   }
-  let req=request();let mut out=vec![];run_with_multimodal(&Inspect,&req,Some("secret excerpt"),1,24000,&||false,|e|{out.push(e);true});assert_eq!(out,vec![Event::Done]);assert!(!req.history[0].content.contains("secret excerpt"));
+  let req=request();let mut out=vec![];run_with_multimodal(&Inspect,&req,Some("secret excerpt"),1,24000,&||false,|e|{out.push(e);true});assert_eq!(out,vec![Event::Token("ok".into()),Event::Done]);assert!(!req.history[0].content.contains("secret excerpt"));
  }
  #[test]fn personality_shared_context(){let mut req=request();req.mode="Developer".into();req.traits=[0,80,90,90,90,80,70];req.query="серйозно".into();let m=prepare(&req,&[]);assert!(m[0].content.contains("sarcasm: 0"));assert!(m[0].content.contains("Avoid sarcasm"));assert!(m[0].content.contains("never invent build"));assert_eq!(req.traits[6],70);}
  #[test]fn adaptive_disabled_keeps_base(){let mut req=request();req.dynamic_style=false;req.traits=[90;7];req.query="error".into();let m=prepare(&req,&[]);assert!(m[0].content.contains("sarcasm: 90"));assert!(!m[0].content.contains("Task context hint:"));}
  #[test]fn unicode_budget(){let m=vec![Message{role:"user".into(),content:"абвг".into()}];assert_eq!(recent_context(&m,32,2)[0].content,"аб");}
+}
+
+#[cfg(test)]mod beta_tests{
+ use super::*;
+ struct Empty;
+ impl Backend for Empty{fn models(&self)->Result<Vec<String>,String>{Ok(vec![])}fn generate(&self,_:&str,_:&[Message],_:&mut dyn FnMut(String)->bool)->Result<(),String>{Ok(())}}
+ fn req()->Request{Request{model:"mock".into(),mode:"Companion".into(),traits:[50;7],query:"test".into(),history:vec![Message{role:"user".into(),content:"test".into()}],memories:vec![],profile:Default::default(),mood:None,dynamic_style:true,embedding_model:None}}
+ #[test]fn empty_response_is_error(){let mut events=vec![];run(&Empty,&req(),&||false,|e|{events.push(e);true});assert!(matches!(events.as_slice(),[Event::Error(_)]));}
+ #[test]fn invalid_history_is_error(){let mut r=req();r.history.clear();let mut events=vec![];run(&Empty,&r,&||false,|e|{events.push(e);true});assert!(matches!(events.as_slice(),[Event::Error(e)] if e.contains("History")));}
 }
