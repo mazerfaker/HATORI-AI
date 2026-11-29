@@ -36,3 +36,6 @@ Baseline v0.9.4: all three CI runs successful. Shared deterministic intent class
 
 ## v0.9.6 security review
 See SECURITY_REVIEW_096.md for changes and residual risks. Added authorization/header/role, permission revocation, document isolation, encryption envelope regressions; Android persistence guards; SQLite secure_delete for future deletes. No new full-storage encryption or independent audit. CI pending.
+
+## v0.9.7 final integration
+Baseline v0.9.6 all CI passed. Desktop retry does not repeat emotion observation or memory suggestions. Late queued successful generation is discarded after user cancellation; attachment draft restored. Clear stale bridge secret after worker exits. Shared core checks cancellation before backend and skips embedding lookup when lexical memory already fills all 12 slots. Mobile clamps profile before mood/style planning. Added cross-platform prompt parity and cancellation regression tests, separate Windows integration test step and release gates artifact. Physical-device, speech, model quality and independent security testing remain pending; see RELEASE_GATES.md.

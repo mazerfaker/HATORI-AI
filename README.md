@@ -1,4 +1,4 @@
-# Hatoriel — v0.9.6 Security & Privacy
+# Hatoriel — v0.9.7 Final Integration
 
 Native assistant with a local-first architecture, Crimson Core avatar, seven configurable personality traits, four modes, approved memory, conversation history, voice features and reminders.
 

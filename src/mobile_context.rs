@@ -26,13 +26,13 @@ pub fn prepare(mut input:Input,now:u64)->Result<Output,String>{
  if query.trim().is_empty()||query.chars().count()>12000{return Err("Invalid user message".into());}
  if !crate::personality::MODES.contains(&input.options.mode.as_str()){return Err("Invalid personality mode".into());}
  if input.memories.len()>100{return Err("Too many memories".into());}
+ for field in [&mut input.profile.interests,&mut input.profile.communication,&mut input.profile.goals]{*field=field.chars().take(1000).collect();}
  let traits=input.options.traits.map(|x|x.min(100));
  let mut mood=input.options.mood;
  mood.intensity=mood.intensity.min(100);
  mood.updated=mood.updated.min(now);
  if input.options.emotion_enabled{let history=core::recent_context(&input.history,32,12000);emotion::observe_turn(&mut mood,&query,now,traits,&input.options.mode,&input.profile,&history,input.options.dynamic_style);}else{mood=Default::default();}
  let context_mood=input.options.emotion_enabled.then(||mood.clone());
- for field in [&mut input.profile.interests,&mut input.profile.communication,&mut input.profile.goals]{*field=field.chars().take(1000).collect();}
  let memories:Vec<_>=input.memories.into_iter().filter(|m|!m.content.trim().is_empty()&&m.content.chars().count()<=500).map(|m|(m.content,m.importance.min(100),m.id)).collect();
  input.history=core::recent_context(&input.history,32,12000);
  let memory_query=memory_core::continuation_query(&query,&input.history);

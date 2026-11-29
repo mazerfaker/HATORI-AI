@@ -47,7 +47,7 @@ pub fn run_with_multimodal(backend:&dyn Backend,req:&Request,reference:Option<&s
  let memory_query=memory_core::continuation_query(&req.query,&req.history);
  let mut memories=memory_core::ranked(&memory_query,&req.memories);
  if let Some(model)=&req.embedding_model{
-  if !memory_query.is_empty(){if let Ok(mut found)=semantic::retrieve(&memory_query,&req.memories,model){
+  if !memory_query.is_empty()&&memories.len()<12&&!cancel(){if let Ok(mut found)=semantic::retrieve(&memory_query,&req.memories,model){
    // Keep strong lexical matches first; semantic matches supplement rather than displace them.
    let mut combined=memories;combined.append(&mut found);memories=memory_core::distinct(combined,12);
   }}
@@ -60,6 +60,7 @@ pub fn run_with_multimodal(backend:&dyn Backend,req:&Request,reference:Option<&s
  }
  let mut disconnected=false;
  let mut output_bytes=0usize;let mut overflow=false;let mut meaningful=false;
+ if cancel(){emit(Event::Cancelled);return;}
  let result=backend.generate(&req.model,&messages,&mut |token|{
   if cancel()||disconnected||overflow{return false;}output_bytes=output_bytes.saturating_add(token.len());if output_bytes>262144{overflow=true;return false;}if token.is_empty(){return true;}if !token.trim().is_empty(){meaningful=true;}let ok=emit(Event::Token(token));if !ok{disconnected=true;}ok
  });
@@ -102,4 +103,27 @@ pub fn run_with_multimodal(backend:&dyn Backend,req:&Request,reference:Option<&s
  fn req()->Request{Request{model:"mock".into(),mode:"Companion".into(),traits:[50;7],query:"test".into(),history:vec![Message{role:"user".into(),content:"test".into()}],memories:vec![],profile:Default::default(),mood:None,dynamic_style:true,embedding_model:None}}
  #[test]fn empty_response_is_error(){let mut events=vec![];run(&Empty,&req(),&||false,|e|{events.push(e);true});assert!(matches!(events.as_slice(),[Event::Error(_)]));}
  #[test]fn invalid_history_is_error(){let mut r=req();r.history.clear();let mut events=vec![];run(&Empty,&r,&||false,|e|{events.push(e);true});assert!(matches!(events.as_slice(),[Event::Error(e)] if e.contains("History")));}
+}
+
+#[cfg(test)]mod integration_tests{
+ use super::*;
+ fn user(s:&str)->Message{Message{role:"user".into(),content:s.into()}}
+ fn request()->Request{Request{model:"mock".into(),mode:"Developer".into(),traits:[50;7],query:"перевір і далі".into(),history:vec![user("Rust project"),Message{role:"assistant".into(),content:"Previous result".into()},user("перевір і далі")],memories:vec![("Rust project approved".into(),90,1),("private unrelated".into(),100,2)],profile:adaptive::Profile{communication:"коротко".into(),..Default::default()},mood:None,dynamic_style:true,embedding_model:None}}
+ #[test]fn desktop_mobile_context_parity(){
+  let req=request();let relevant=memory_core::ranked(&memory_core::continuation_query(&req.query,&req.history),&req.memories);
+  let desktop=prepare(&req,&relevant);
+  let mobile=crate::mobile_context::prepare(crate::mobile_context::Input{history:req.history.clone(),options:crate::mobile_context::Options{mode:req.mode.clone(),traits:req.traits,dynamic_style:true,emotion_enabled:false,mood:Default::default()},memories:req.memories.iter().map(|(content,importance,id)|crate::mobile_context::Memory{id:*id,content:content.clone(),importance:*importance}).collect(),profile:req.profile.clone()},100).unwrap();
+  assert_eq!(serde_json::to_value(&desktop).unwrap(),serde_json::to_value(&mobile.messages).unwrap());assert!(desktop[0].content.contains("Rust project approved"));assert!(!desktop[0].content.contains("private unrelated"));assert_eq!(mobile.effective_traits[0],85);
+ }
+ #[test]fn cancel_after_partial_has_no_success(){
+  use std::cell::Cell;
+  struct Streaming;
+  impl Backend for Streaming{fn models(&self)->Result<Vec<String>,String>{Ok(vec![])}fn generate(&self,_:&str,_:&[Message],emit:&mut dyn FnMut(String)->bool)->Result<(),String>{emit("partial".into());emit("late".into());Ok(())}}
+  let cancelled=Cell::new(false);let mut events=vec![];run(&Streaming,&request(),&||cancelled.get(),|e|{if matches!(&e,Event::Token(_)){cancelled.set(true);}events.push(e);true});assert_eq!(events,vec![Event::Token("partial".into()),Event::Cancelled]);
+ }
+ #[test]fn full_lexical_results_do_not_need_embedding_server(){
+  struct Inspect;
+  impl Backend for Inspect{fn models(&self)->Result<Vec<String>,String>{Ok(vec![])}fn generate(&self,_:&str,m:&[Message],emit:&mut dyn FnMut(String)->bool)->Result<(),String>{assert!(m[0].content.contains("Rust project 11"));emit("ok".into());Ok(())}}
+  let mut req=request();req.memories=(0..12).map(|i|(format!("Rust project {i}"),90,i)).collect();req.embedding_model=Some("unused".into());let mut events=vec![];run(&Inspect,&req,&||false,|e|{events.push(e);true});assert_eq!(events.last(),Some(&Event::Done));
+ }
 }

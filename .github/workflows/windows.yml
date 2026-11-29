@@ -31,6 +31,11 @@ jobs:
         run: |
           cargo test --no-default-features --lib performance::tests::synthetic_stream_qa -- --nocapture | Tee-Object -FilePath PERFORMANCE_QA.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Shared integration regression
+        shell: pwsh
+        run: |
+          cargo test --no-default-features --lib core::integration_tests -- --nocapture | Tee-Object -FilePath INTEGRATION_QA.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - run: cargo check --all-targets
       - run: cargo test --all-targets
       - run: cargo build --release
@@ -78,6 +83,8 @@ jobs:
             SHA256SUMS.txt
             BETA_QA.md
             PERFORMANCE_QA.txt
+            INTEGRATION_QA.txt
+            RELEASE_GATES.md
           if-no-files-found: error
       - uses: actions/upload-artifact@v5
         with:
