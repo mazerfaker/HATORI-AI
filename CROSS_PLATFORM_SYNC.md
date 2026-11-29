@@ -24,3 +24,6 @@ Normalize memory text for duplicate comparison. Existing local text/metadata win
 - Four additional shared regression test methods cover duplicate normalization, capacity rejection, malformed packages and invalid metadata/version. Existing encrypted envelope remains unchanged.
 - Release label 0.5.7.1; Cargo SemVer 0.5.7+hotfix.1, iOS marketing version 0.5.7/build 58, Android versionName 0.5.7.1/versionCode 58.
 - Pending actual CI, migration/locked-file/interruption test, cross-platform package roundtrip, responsiveness measurement, real device verification. No stable binary or test pass claimed. The newly uploaded user screenshot was not readable in the current tool context; no screenshot-specific failure diagnosed.
+
+## v0.9.4
+Portable snapshots and import plans exclude transient simulated mood consistently, including direct Rust merge plans. Android normalizes Unicode whitespace for duplicate checks, validates categories and resets imported mood; Windows blocks imports when existing settings could not be decoded. iOS explicitly resets imported mood. The encrypted v1 envelope is unchanged. Remote memory consent is still revoked on mobile import. New shared tests cover legacy options, Unicode conflict and trait preservation. Transfer remains manual; no chat history sync.

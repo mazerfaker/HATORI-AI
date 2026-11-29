@@ -154,7 +154,7 @@ struct ChatEntry: Codable, Identifiable {
         try updateMemory { vault in
             for row in plan.additions { try vault.save(id: nil, content: row.content, category: row.category, importance: row.importance) }
             if profile { try vault.setProfile(plan.profile) }
-            if personality { vault.personality = plan.options.validated }
+            if personality { var portable = plan.options.validated; portable.mood = CoreMood(); vault.personality = portable }
             vault.approvedEndpoint = nil
         }
         if personality, let stored = memory.personality {

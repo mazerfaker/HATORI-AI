@@ -43,7 +43,7 @@ pub fn open(encoded:&str,password:&str)->Result<Snapshot,String>{
 #[derive(Serialize)]
 pub struct Plan{pub additions:Vec<Record>,pub duplicates:usize,pub conflicts:usize,pub profile:Profile,pub options:Options}
 pub fn plan(local:&Snapshot,incoming:Snapshot)->Result<Plan,String>{
- local.validate()?;incoming.validate()?;let mut additions:Vec<Record>=vec![];let(mut duplicates,mut conflicts)=(0,0);
+ local.validate()?;incoming.validate()?;let incoming=incoming.clean();let mut additions:Vec<Record>=vec![];let(mut duplicates,mut conflicts)=(0,0);
  for row in incoming.records{
   if let Some(existing)=local.records.iter().chain(additions.iter()).find(|x|duplicate(&x.content,&row.content)){
    if existing.category==row.category&&existing.importance==row.importance{duplicates+=1;}else{conflicts+=1;}
@@ -71,4 +71,19 @@ pub fn command(input:&str)->Result<String,String>{
  #[test]fn limit_rejects_merge(){let mut local=sample();local.records=(0..100).map(|i|Record{content:format!("record {i}"),category:"General".into(),importance:50}).collect();assert!(plan(&local,sample()).is_err());}
  #[test]fn invalid_record_and_version(){let mut s=sample();s.records[0].category="invalid".into();assert!(s.validate().is_err());let mut s=sample();s.version=2;assert!(s.validate().is_err());}
  #[test]fn malformed_package(){assert!(open("not base64","test passphrase 123").is_err());assert!(seal(sample(),"short").is_err());}
+}
+
+#[cfg(test)]mod platform_tests{
+ use super::*;
+ #[test]fn portable_personality_excludes_mood_and_preserves_traits(){
+  let options=Options{mode:"Developer".into(),traits:[0,20,40,60,80,100,70],dynamic_style:false,emotion_enabled:true,mood:crate::emotion::State{mood:crate::emotion::Mood::Joy,intensity:90,updated:123}};
+  let incoming=Snapshot{version:1,records:vec![],profile:Profile{interests:"Гітара 🎸".into(),communication:"Українська".into(),goals:"Проєкт".into()},options};
+  let local=Snapshot{version:1,records:vec![],profile:Default::default(),options:Default::default()};
+  let p=plan(&local,incoming).unwrap();assert_eq!(p.options.mode,"Developer");assert_eq!(p.options.traits,[0,20,40,60,80,100,70]);assert!(!p.options.dynamic_style);assert!(p.options.emotion_enabled);assert_eq!(p.options.mood.intensity,0);assert_eq!(p.profile.interests,"Гітара 🎸");
+ }
+ #[test]fn legacy_options_and_unicode_conflict(){
+  let a:Snapshot=serde_json::from_str(r#"{"version":1,"records":[{"content":"Люблю гітару","category":"Interests","importance":80}],"profile":{},"options":{}}"#).unwrap();
+  let mut b=a.clone();b.records[0].content="ЛЮБЛЮ гітару".into();b.records[0].importance=50;
+  assert_eq!(plan(&a,b).unwrap().conflicts,1);
+ }
 }

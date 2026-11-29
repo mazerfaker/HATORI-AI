@@ -169,6 +169,7 @@ fn sync_snapshot(&self)->Result<hatori_ai::sync::Snapshot,String>{
 }
 fn apply_sync(&mut self,plan:hatori_ai::sync::Plan)->Result<(),String>{
  if self.busy{return Err("Generation active".into());}
+ if !self.config_writable{return Err("Saved settings are unreadable; repair before importing".into());}
  let mut config=self.config.clone();
  if self.sync_profile{config.profile=plan.profile;}
  if self.sync_personality{config.mode=plan.options.mode;config.traits=plan.options.traits;config.dynamic_style=plan.options.dynamic_style;config.emotion_enabled=plan.options.emotion_enabled;config.mood=Default::default();}

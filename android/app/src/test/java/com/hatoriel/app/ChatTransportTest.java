@@ -23,5 +23,8 @@ public class ChatTransportTest {
     @Test public void empty()throws Exception{assertThrows(IOException.class,()->parse("{\"done\":true}"));}
     @Test public void serverError()throws Exception{assertThrows(IOException.class,()->parse("{\"error\":\"failure\"}"));}
     @Test public void cancelled()throws Exception{assertThrows(InterruptedIOException.class,()->ChatTransport.decode(new ByteArrayInputStream("{\"done\":true}".getBytes(StandardCharsets.UTF_8)),s->{},()->true));}
+    @Test public void utf8ByteLimit()throws Exception{StringBuilder s=new StringBuilder();for(int i=0;i<90000;i++)s.append("🌹");assertThrows(IOException.class,()->parse("{\"message\":{\"content\":\""+s+"\"},\"done\":true}"));}
+    @Test public void invalidUtf8()throws Exception{assertThrows(IOException.class,()->ChatTransport.decode(new ByteArrayInputStream(new byte[]{(byte)0xff,10}),s->{},()->false));}
+    @Test public void oversizedRecord()throws Exception{byte[] b=new byte[512*1024+1];java.util.Arrays.fill(b,(byte)' ');assertThrows(IOException.class,()->ChatTransport.decode(new ByteArrayInputStream(b),s->{},()->false));}
     @Test public void oversizedFinalLine()throws Exception{StringBuilder s=new StringBuilder();for(int i=0;i<262145;i++)s.append('x');assertThrows(IOException.class,()->parse("{\"message\":{\"content\":\""+s+"\"},\"done\":true}"));}
 }

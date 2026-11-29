@@ -13,11 +13,12 @@ final class MobileMemory {
     boolean suggestions(){return prefs.getBoolean("memory_suggestions",true);}
     void setEnabled(boolean value){prefs.edit().putBoolean("memory_context",value).apply();}
     void setSuggestions(boolean value){prefs.edit().putBoolean("memory_suggestions",value).apply();}
-    private static String normalize(String s){return s.trim().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT);}
+    private static String normalize(String s){return s.replaceAll("[\\p{IsWhite_Space}]+"," ").trim().toLowerCase(Locale.ROOT);}
     boolean contains(String content){JSONArray rows=records();for(int i=0;i<rows.length();i++){JSONObject m=rows.optJSONObject(i);if(m!=null&&normalize(m.optString("content")).equals(normalize(content)))return true;}return false;}
     void save(String content,String category,int importance)throws JSONException{
         content=content.trim();
         if(content.isEmpty()||content.codePointCount(0,content.length())>500)throw new IllegalArgumentException("Спогад: від 1 до 500 символів");
+        if(!java.util.Arrays.asList(CATEGORIES).contains(category))throw new IllegalArgumentException("Некоректна категорія");
         if(contains(content))throw new IllegalArgumentException("Такий спогад уже існує");
         JSONArray rows=records();if(rows.length()>=100)throw new IllegalArgumentException("Ліміт 100 спогадів");
         long id=Math.max(System.currentTimeMillis(),prefs.getLong("memory_last_id",0)+1);
@@ -50,7 +51,7 @@ final class MobileMemory {
         if(!prefs.edit().putString("sync_options",opts.toString()).commit())throw new IllegalStateException("Не вдалося зберегти стан");
     }
     JSONObject snapshot()throws JSONException{
-        return new JSONObject().put("version",1).put("records",new JSONArray(prefs.getString("approved_memories","[]"))).put("profile",new JSONObject(prefs.getString("memory_profile","{}"))).put("options",options());
+        JSONObject portable=options();portable.put("mood",new JSONObject());return new JSONObject().put("version",1).put("records",new JSONArray(prefs.getString("approved_memories","[]"))).put("profile",new JSONObject(prefs.getString("memory_profile","{}"))).put("options",portable);
     }
     void applySync(JSONObject plan,boolean profile,boolean personality)throws JSONException{
         JSONArray rows=new JSONArray(prefs.getString("approved_memories","[]")), additions=plan.getJSONArray("additions");
@@ -62,7 +63,7 @@ final class MobileMemory {
         }
         SharedPreferences.Editor edit=prefs.edit().putString("approved_memories",rows.toString()).putLong("memory_last_id",id).putBoolean("memory_context",false);
         if(profile)edit.putString("memory_profile",plan.getJSONObject("profile").toString());
-        if(personality)edit.putString("sync_options",plan.getJSONObject("options").toString());
+        if(personality){JSONObject portable=new JSONObject(plan.getJSONObject("options").toString());portable.put("mood",new JSONObject());edit.putString("sync_options",portable.toString());}
         if(!edit.commit())throw new IllegalStateException("Не вдалося зберегти імпорт");
     }
     String context(JSONArray history)throws JSONException{

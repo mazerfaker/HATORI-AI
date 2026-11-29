@@ -132,6 +132,7 @@ enum ChatTransport {
 
     static func generate(base: String, model: String, messages: [CoreMessage], sessionKey: String = "", onPartial: @escaping @MainActor (String) -> Void) async throws -> String {
         let url = try endpoint(base)
+        guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, model.utf8.count <= 256 else { throw CoreFailure.rejected("Вкажи модель (до 256 байтів).") }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -176,7 +177,7 @@ enum ChatTransport {
                     await onPartial(reply)
                 }
                 if done { break }
-            } else { line.append(byte) }
+            } else { guard line.count < 512*1024 else { throw TransportFailure.tooLarge }; line.append(byte) }
         }
         if !done && !line.isEmpty { done = try parse(line) }
         try Task.checkCancellation()

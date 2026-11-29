@@ -1,4 +1,4 @@
-# Hatoriel — v0.9.3 User Experience Polish
+# Hatoriel — v0.9.4 Cross-Platform Refinement
 
 Native assistant with a local-first architecture, Crimson Core avatar, seven configurable personality traits, four modes, approved memory, conversation history, voice features and reminders.
 
