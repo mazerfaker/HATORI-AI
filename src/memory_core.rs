@@ -9,9 +9,12 @@ pub fn relevant(query:&str,memories:&[String])->Vec<String>{
 
 pub const CATEGORIES:[&str;8]=["General","Interests","Preferences","Skills","Goals","Projects","Relationships","Other"];
 pub fn ranked(query:&str,memories:&[(String,u8,i64)])->Vec<String>{
- let q=words(query);
+ let q=words(query);if q.is_empty(){return vec![];}
  let mut hits:Vec<_>=memories.iter().filter_map(|(content,importance,id)|{
- let overlap=words(content).intersection(&q).count();
+ // Only retain words actually present in the query, not every distinct memory word.
+ let mut matched=HashSet::new();
+ for word in content.split(|c:char|!c.is_alphanumeric()).filter(|w|w.chars().count()>=3){let lower=word.to_lowercase();if let Some(key)=q.get(&lower){matched.insert(key);}}
+ let overlap=matched.len();
  if overlap==0{return None;}
  Some((overlap,*importance,*id,content))
  }).collect();
@@ -63,3 +66,5 @@ pub fn review_candidates(query:&str,memories:&[(String,u8,i64)])->Vec<i64>{
  #[test]fn exact_dedup_preserves_meaning(){assert_eq!(distinct(vec![" I like Rust ".into(),"i LIKE rust".into(),"I dislike Rust".into()],12).len(),2);}
  #[test]fn similar_not_unrelated(){let m=vec![("I prefer short answers".into(),80,1),("I prefer long answers".into(),80,2),("I play guitar".into(),99,3)];assert_eq!(review_candidates("I prefer short answers",&m),vec![1,2]);}
 }
+
+#[cfg(test)]#[test]fn ranking_keeps_distinct_overlap_and_order(){let rows=vec![("Rust rust rust".into(),90,1),("Rust GPU".into(),10,2),("unrelated".into(),100,3)];assert_eq!(ranked("Rust GPU",&rows),vec!["Rust GPU","Rust rust rust"]);assert!(ranked("",&rows).is_empty());}

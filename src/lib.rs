@@ -27,3 +27,5 @@ pub mod vision;
 pub mod multimodal;
 
 pub mod communication;
+
+pub mod performance;

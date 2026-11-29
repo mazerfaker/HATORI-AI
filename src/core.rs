@@ -16,7 +16,7 @@ pub fn recent_context(history:&[Message],max_messages:usize,max_chars:usize)->Ve
   if m.role!="user"&&m.role!="assistant"{continue;}
   let n=m.content.chars().count();
   if n>remaining&&!recent.is_empty(){break;}
-  let mut item=m.clone();item.content=item.content.chars().take(remaining).collect();
+  let item=if n<=remaining{m.clone()}else{Message{role:m.role.clone(),content:m.content.chars().take(remaining).collect()}};
   remaining=remaining.saturating_sub(n);recent.push(item);
  }
  recent.reverse();recent
@@ -60,7 +60,7 @@ pub fn run_with_multimodal(backend:&dyn Backend,req:&Request,reference:Option<&s
  let mut disconnected=false;
  let mut output_bytes=0usize;let mut overflow=false;let mut meaningful=false;
  let result=backend.generate(&req.model,&messages,&mut |token|{
-  if cancel()||disconnected||overflow{return false;}output_bytes=output_bytes.saturating_add(token.len());if output_bytes>262144{overflow=true;return false;}if !token.trim().is_empty(){meaningful=true;}let ok=emit(Event::Token(token));if !ok{disconnected=true;}ok
+  if cancel()||disconnected||overflow{return false;}output_bytes=output_bytes.saturating_add(token.len());if output_bytes>262144{overflow=true;return false;}if token.is_empty(){return true;}if !token.trim().is_empty(){meaningful=true;}let ok=emit(Event::Token(token));if !ok{disconnected=true;}ok
  });
  if disconnected{return;}
  emit(if cancel(){Event::Cancelled}else if overflow{Event::Error("Response exceeded 256 KiB limit".into())}else{match result{Ok(()) if meaningful=>Event::Done,Ok(())=>Event::Error("Model returned an empty response".into()),Err(e)=>Event::Error(e)}});

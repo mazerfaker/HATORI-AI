@@ -1,4 +1,4 @@
-# Hatoriel — v0.9.1 Beta Stability
+# Hatoriel — v0.9.2 Performance Optimization
 
 Native assistant with a local-first architecture, Crimson Core avatar, seven configurable personality traits, four modes, approved memory, conversation history, voice features and reminders.
 

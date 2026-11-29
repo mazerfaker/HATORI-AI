@@ -55,7 +55,7 @@ impl Presence {
                     super::crimson::reticle(p,c,37.,t,state,cfg.avatar_motion,mood);
                     p.text(c+egui::vec2(0.,76.),egui::Align2::CENTER_CENTER,state.label(),egui::FontId::monospace(12.),super::crimson::RED);
                     ui.horizontal(|ui|{if ui.small_button("Open").clicked(){ctx.send_viewport_cmd_to(egui::ViewportId::ROOT,Cmd::Visible(true));ctx.send_viewport_cmd_to(egui::ViewportId::ROOT,Cmd::Minimized(false));ctx.send_viewport_cmd_to(egui::ViewportId::ROOT,Cmd::Focus);self.hidden=false;} if ui.small_button("Hide").clicked(){cfg.avatar=false;changed=true;}});
-                });if cfg.avatar_motion{ctx.request_repaint_after(std::time::Duration::from_millis(if state.animated(){33}else{100}));}
+                });if cfg.avatar_motion{ctx.request_repaint_after(std::time::Duration::from_millis(hatori_ai::performance::repaint_ms(false,state.animated(),cfg.economy_mode,false)));}
             });
         }
         changed
