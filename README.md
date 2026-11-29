@@ -1,4 +1,4 @@
-# Hatoriel — v0.9.9 Release Candidate 2
+# Hatoriel — v1.0.0
 
 Native assistant with a local-first architecture, Crimson Core avatar, seven configurable personality traits, four modes, approved memory, conversation history, voice features and reminders.
 
@@ -13,9 +13,9 @@ Native assistant with a local-first architecture, Crimson Core avatar, seven con
 
 Windows saves data in %LOCALAPPDATA%/HATORI_AI/memory.sqlite3 (portable: data/). The desktop database is not encrypted at rest. Close the application and copy the entire data folder before updating. Mobile memory transfer uses an explicit encrypted package; it is not automatic history sync. Remote model endpoints receive chat context according to the app's settings. Do not confuse loopback transport with a guarantee that a configured model service never contacts external servers.
 
-## Release candidate scope
+## Release scope
 
-Personality, adaptive communication, memory and proactive features from v0.8.x are retained. See RELEASE_GATES.md, RC1_QA.md and RC2_QA.md for verification gates and platform limitations. Build success is not evidence of physical-device runtime behavior or model response quality.
+Personality, adaptive communication, memory and proactive features from v0.8.x are retained. See [USER_GUIDE_UA.md](USER_GUIDE_UA.md), [CHANGELOG.md](CHANGELOG.md), [RELEASE_100.md](RELEASE_100.md) and [RELEASE_GATES.md](RELEASE_GATES.md). The v1.0.0 source milestone does not itself certify production readiness or publish a GitHub Release. Build success is not evidence of physical-device runtime behavior or model response quality.
 
 ## Build from source
 

@@ -25,7 +25,7 @@ try {
         Invoke-Setup
         Assert-Hash $oldExe
         if (!(Test-Path -LiteralPath $marker)) { throw 'Upgrade removed unrelated file' }
-        Write-Output 'PASS: RC1 installer to RC2 installer upgrade and EXE hash.'
+        Write-Output 'PASS: previous installer to candidate installer upgrade and EXE hash.'
     } else {
         Invoke-Setup
         Assert-Hash (Join-Path $install 'hatori_ai.exe')

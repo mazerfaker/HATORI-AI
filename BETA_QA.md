@@ -45,3 +45,6 @@ Feature freeze. See RC1_QA.md. Added legacy on-disk SQLite migration regression,
 
 ## v0.9.9 RC2
 RC1 passed all CI and Windows package smoke. RC2 adds previous installer upgrade, mobile package checks and explicit missing chat errors. See RC2_QA.md. CI pending; no manual runtime testing claimed.
+
+## v1.0.0 source milestone
+RC2 confirmed passed all platform workflows, including package checks. Final candidate retains existing functionality; adds RC2 installer upgrade smoke, final documentation and explicit staging gate. Final CI/staging and physical-device/manual gates remain pending. See RELEASE_100.md.

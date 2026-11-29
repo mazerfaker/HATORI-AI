@@ -1,0 +1,70 @@
+name: Hatoriel 1.0.0 Release Staging
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: 'Exact successful v1.0.0 main commit SHA'
+        required: true
+        type: string
+      windows_run:
+        description: 'Successful Windows run ID'
+        required: true
+        type: string
+      android_run:
+        description: 'Successful Android run ID'
+        required: true
+        type: string
+      ios_run:
+        description: 'Successful iOS run ID'
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+      WINDOWS_RUN: ${{ inputs.windows_run }}
+      ANDROID_RUN: ${{ inputs.android_run }}
+      IOS_RUN: ${{ inputs.ios_run }}
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Verify exact candidate and successful platform runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$GITHUB_REF" = refs/heads/main
+          grep -Fx 'version = "1.0.0"' Cargo.toml
+          mkdir -p staging/provenance
+          verify_run() {
+            local id="$1" expected="$2" platform="$3"
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" > "staging/provenance/$platform.json"
+            jq -e --arg sha "$CANDIDATE_SHA" --arg name "$expected" --arg repo "$GITHUB_REPOSITORY" \
+              '.head_sha == $sha and .name == $name and .head_branch == "main" and .head_repository.full_name == $repo and .status == "completed" and .conclusion == "success"' \
+              "staging/provenance/$platform.json" >/dev/null
+          }
+          verify_run "$WINDOWS_RUN" "Hatoriel Windows CI" windows
+          verify_run "$ANDROID_RUN" "Hatoriel Android CI" android
+          verify_run "$IOS_RUN" "Hatoriel iOS CI" ios
+      - name: Download exact verified artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download "$WINDOWS_RUN" -R "$GITHUB_REPOSITORY" -n Hatoriel-Windows -n Hatoriel-Windows-Installer -n Hatoriel-Windows-Portable-ZIP -n Hatoriel-Windows-Beta-QA -D staging/windows
+          gh run download "$ANDROID_RUN" -R "$GITHUB_REPOSITORY" -n Hatoriel-Android-ARM64-Debug -D staging/android
+          gh run download "$IOS_RUN" -R "$GITHUB_REPOSITORY" -n Hatoriel-iOS-Foundation -D staging/ios
+      - name: Verify and stage release files
+        run: python3 scripts/stage-release.py
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Hatoriel-1.0.0-Release-Staged
+          path: release-stage/
+          if-no-files-found: error

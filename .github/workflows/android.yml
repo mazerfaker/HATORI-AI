@@ -87,7 +87,7 @@ jobs:
           grep -F "package: name='com.hatoriel.app' versionCode='$code' versionName='$version'" android/APK_QA.txt
           unzip -t "$APK"
           unzip -p "$APK" lib/arm64-v8a/libhatoriel_android.so | cmp - android/app/src/main/jniLibs/arm64-v8a/libhatoriel_android.so
-      - name: Beta APK checksums
+      - name: APK checksums
         run: sha256sum android/app/build/outputs/apk/debug/*.apk android/app/src/main/jniLibs/arm64-v8a/libhatoriel_android.so > android/SHA256SUMS.txt
       - uses: actions/upload-artifact@v5
         with:

@@ -86,6 +86,14 @@ jobs:
           run-id: 46287797627
           github-token: ${{ github.token }}
           path: previous-rc
+      - name: Download verified RC2 installer
+        if: steps.candidate.outputs.version == '1.0.0'
+        uses: actions/download-artifact@v5
+        with:
+          name: Hatoriel-Windows-Installer
+          run-id: 46288897199
+          github-token: ${{ github.token }}
+          path: previous-rc
       - name: Candidate package smoke test
         shell: pwsh
         run: |
@@ -98,9 +106,13 @@ jobs:
             $previous = @(Get-ChildItem previous-rc -Recurse -Filter 'Hatoriel-0.9.8-Setup.exe' -File)
             if ($previous.Count -ne 1) { throw 'Expected exactly one RC1 installer' }
             $params.PreviousInstaller = $previous[0].FullName
+          } elseif ($version -eq '1.0.0') {
+            $previous = @(Get-ChildItem previous-rc -Recurse -Filter 'Hatoriel-0.9.9-Setup.exe' -File)
+            if ($previous.Count -ne 1) { throw 'Expected exactly one RC2 installer' }
+            $params.PreviousInstaller = $previous[0].FullName
           }
           & ./scripts/rc1-package-smoke.ps1 @params | Tee-Object -FilePath RC1_PACKAGE_QA.txt
-      - name: Beta release checksums
+      - name: Release checksums
         shell: pwsh
         run: |
           $files = @(Get-Item target/release/hatori_ai.exe) + @(Get-ChildItem dist/*-Setup.exe) + @(Get-ChildItem dist/*-Portable.zip)
@@ -116,6 +128,9 @@ jobs:
             RELEASE_GATES.md
             RC1_QA.md
             RC2_QA.md
+            RELEASE_100.md
+            CHANGELOG.md
+            USER_GUIDE_UA.md
             RC1_PACKAGE_QA.txt
             RC1_SETUP.log
           if-no-files-found: error
