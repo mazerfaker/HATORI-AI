@@ -42,6 +42,7 @@ fn open_database(dir:&std::path::Path)->Result<Connection,String>{
  std::fs::create_dir_all(dir).map_err(|e|e.to_string())?;
  let d=Connection::open(dir.join("memory.sqlite3")).map_err(|e|e.to_string())?;
  d.busy_timeout(Duration::from_secs(3)).map_err(|e|e.to_string())?;
+ d.execute_batch("PRAGMA secure_delete=ON;").map_err(|e|e.to_string())?;
  d.execute_batch("CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY, role TEXT, content TEXT); CREATE TABLE IF NOT EXISTS memories(id INTEGER PRIMARY KEY, content TEXT); CREATE TABLE IF NOT EXISTS config(id INTEGER PRIMARY KEY, value TEXT);").map_err(|e|e.to_string())?;
  memory_store::migrate(&d).map_err(|e|e.to_string())?;conversations::migrate(&d).map_err(|e|e.to_string())?;Ok(d)
 }
@@ -259,6 +260,7 @@ fn refresh(&self){let native=self.config.native_backend;let tx=self.tx.clone();s
 }
 impl eframe::App for App {fn update(&mut self,ctx:&egui::Context,_:&mut eframe::Frame){
  if self.page!=7||ctx.input(|i|i.viewport().focused==Some(false)){self.computer.leave();}
+ if self.page!=6||ctx.input(|i|i.viewport().focused==Some(false))||!self.bridge.running(){self.reveal_bridge_token=false;}
  self.computer.poll(self.db.as_ref(),&self.bridge.transfers);let _=self.bridge.transfers.info();
  self.speech.poll();
  if self.page!=0||self.busy{self.vision_confirm=false;}

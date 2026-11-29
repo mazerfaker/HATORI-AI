@@ -20,15 +20,16 @@ final class MobileMemory {
         if(content.isEmpty()||content.codePointCount(0,content.length())>500)throw new IllegalArgumentException("Спогад: від 1 до 500 символів");
         if(!java.util.Arrays.asList(CATEGORIES).contains(category))throw new IllegalArgumentException("Некоректна категорія");
         if(contains(content))throw new IllegalArgumentException("Такий спогад уже існує");
-        JSONArray rows=records();if(rows.length()>=100)throw new IllegalArgumentException("Ліміт 100 спогадів");
+        JSONArray rows=new JSONArray(prefs.getString("approved_memories","[]"));if(rows.length()>=100)throw new IllegalArgumentException("Ліміт 100 спогадів");
         long id=Math.max(System.currentTimeMillis(),prefs.getLong("memory_last_id",0)+1);
         rows.put(new JSONObject().put("id",id).put("content",content).put("category",category).put("importance",Math.max(0,Math.min(100,importance))));
         if(!prefs.edit().putString("approved_memories",rows.toString()).putLong("memory_last_id",id).commit())throw new IllegalStateException("Не вдалося зберегти спогад");
     }
-    void remove(long id){JSONArray rows=records();for(int i=0;i<rows.length();i++){JSONObject m=rows.optJSONObject(i);if(m!=null&&m.optLong("id")==id){rows.remove(i);break;}}prefs.edit().putString("approved_memories",rows.toString()).apply();}
+    void remove(long id)throws JSONException{JSONArray rows=new JSONArray(prefs.getString("approved_memories","[]"));for(int i=0;i<rows.length();i++){JSONObject m=rows.optJSONObject(i);if(m!=null&&m.optLong("id")==id){rows.remove(i);break;}}if(!prefs.edit().putString("approved_memories",rows.toString()).commit())throw new IllegalStateException("Не вдалося видалити спогад");}
     void saveProfile(String interests,String communication,String goals)throws JSONException{
+        new JSONObject(prefs.getString("memory_profile","{}")); // Reject corrupt existing storage rather than overwrite it.
         JSONObject p=new JSONObject();p.put("interests",limit(interests));p.put("communication",limit(communication));p.put("goals",limit(goals));
-        prefs.edit().putString("memory_profile",p.toString()).apply();
+        if(!prefs.edit().putString("memory_profile",p.toString()).commit())throw new IllegalStateException("Не вдалося зберегти профіль");
     }
     private static String limit(String s){return s.codePointCount(0,s.length())<=1000?s:s.substring(0,s.offsetByCodePoints(0,1000));}
     JSONObject options()throws JSONException{
@@ -69,8 +70,8 @@ final class MobileMemory {
     String context(JSONArray history)throws JSONException{
         JSONObject data=new JSONObject().put("history",history);
         data.put("options",options());
-        data.put("memories",enabled()?records():new JSONArray());
-        data.put("profile",enabled()?profile():new JSONObject());
+        data.put("memories",enabled()?new JSONArray(prefs.getString("approved_memories","[]")):new JSONArray());
+        data.put("profile",enabled()?new JSONObject(prefs.getString("memory_profile","{}")):new JSONObject());
         return data.toString();
     }
 }

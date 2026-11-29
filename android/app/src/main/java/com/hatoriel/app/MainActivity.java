@@ -317,7 +317,7 @@ public final class MainActivity extends Activity {
         Button transfer=new Button(this);transfer.setText("Захищене перенесення");panel.addView(transfer);
         JSONArray rows=memory.records();
         for(int i=rows.length()-1;i>=0;i--){JSONObject m=rows.optJSONObject(i);if(m==null)continue;TextView item=label(m.optString("content")+"\n"+m.optString("category")+" · "+m.optInt("importance")+"/100",14);panel.addView(item);
-            Button remove=new Button(this);remove.setText("Видалити");panel.addView(remove);remove.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Видалити спогад?").setNegativeButton("Скасувати",null).setPositiveButton("Видалити",(d,w)->{memory.remove(m.optLong("id"));item.setVisibility(View.GONE);remove.setVisibility(View.GONE);}).show());
+            Button remove=new Button(this);remove.setText("Видалити");panel.addView(remove);remove.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Видалити спогад?").setNegativeButton("Скасувати",null).setPositiveButton("Видалити",(d,w)->{try{memory.remove(m.optLong("id"));item.setVisibility(View.GONE);remove.setVisibility(View.GONE);}catch(Exception e){status.setText(e.toString());}}).show());
         }
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Пам’ять Hatoriel").setView(sv).setPositiveButton("Закрити",null).create();
         suggest.setOnCheckedChangeListener((b,checked)->{memory.setSuggestions(checked);notes.setEnabled(checked);});
@@ -392,7 +392,7 @@ public final class MainActivity extends Activity {
         JSONObject p=memory.profile();LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(20),0,dp(20),0);
         EditText interests=field(p.optString("interests"),"Інтереси"),communication=field(p.optString("communication"),"Стиль спілкування"),goals=field(p.optString("goals"),"Цілі");
         panel.addView(interests);panel.addView(communication);panel.addView(goals);
-        new AlertDialog.Builder(this).setTitle("Профіль").setView(panel).setNegativeButton("Скасувати",null).setPositiveButton("Зберегти",(d,w)->{try{memory.saveProfile(interests.getText().toString(),communication.getText().toString(),goals.getText().toString());showMemory();}catch(JSONException e){status.setText(e.toString());}}).show();
+        new AlertDialog.Builder(this).setTitle("Профіль").setView(panel).setNegativeButton("Скасувати",null).setPositiveButton("Зберегти",(d,w)->{try{memory.saveProfile(interests.getText().toString(),communication.getText().toString(),goals.getText().toString());showMemory();}catch(Exception e){status.setText(e.toString());}}).show();
     }
     private String gib(long bytes){return String.format(java.util.Locale.ROOT,"%.2f GiB",bytes/1073741824.0);}
     private void showHardware(){

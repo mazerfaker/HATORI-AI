@@ -33,3 +33,6 @@ Baseline v0.9.3: all three CI runs passed. Android/iOS response limits now both 
 
 ## v0.9.5 advanced intelligence
 Baseline v0.9.4: all three CI runs successful. Shared deterministic intent classification (UA/EN/RU), expanded exact continuation phrases, bare corrections inherit user context, acknowledgments do not trigger memory retrieval and are skipped on later continuations. Explicit leading memory opt-out suppresses approved memory records for that turn and inherited follow-ups; existing profile/history remain separate. Generic task words excluded from lexical memory matching. Desktop semantic matches supplement lexical hits rather than displace them. Shared prompt guidance on constraints, evidence and ordered steps; no model training, automatic actions or new backend. Tests cover classification, Unicode, memory filtering and mobile opt-out. Actual response quality, hallucination rate, model-specific capability and latency have not been measured. No claim of autonomous task planning or fact verification.
+
+## v0.9.6 security review
+See SECURITY_REVIEW_096.md for changes and residual risks. Added authorization/header/role, permission revocation, document isolation, encryption envelope regressions; Android persistence guards; SQLite secure_delete for future deletes. No new full-storage encryption or independent audit. CI pending.

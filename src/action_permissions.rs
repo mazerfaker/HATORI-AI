@@ -55,3 +55,5 @@ impl Policy{
  #[test]fn independent_clipboard_and_transfer(){let n=Instant::now();let mut p=Policy::default();p.start(n);p.set(Category::ClipboardRead,true,n).unwrap();assert!(p.allows(Action::ReadClipboardText,n));assert!(!p.allows(Action::WriteClipboardText,n));p.set(Category::Transfer,true,n).unwrap();assert!(!p.allows(Action::OfferFile,n));p.set(Category::Files,true,n).unwrap();assert!(p.allows(Action::OfferFile,n));p.set(Category::Files,false,n).unwrap();assert!(!p.allows(Action::OfferFile,n));}
  #[test]fn restart_does_not_restore_grants(){let n=Instant::now();let mut p=Policy::default();p.start(n);p.set(Category::Apps,true,n).unwrap();p.stop();assert!(!p.allows(Action::LaunchApp,n));p.start(n);assert!(!p.allows(Action::LaunchApp,n));}
 }
+
+#[cfg(test)]#[test]fn revoke_every_category_and_reset(){let n=Instant::now();let mut p=Policy::default();p.start(n);for c in Category::ALL{p.set(c,true,n).unwrap();}for c in Category::ALL{p.set(c,false,n).unwrap();assert!(!p.granted(c,n));}p.stop();for c in Category::ALL{assert!(!p.granted(c,n));}p.start(n);for c in Category::ALL{assert_eq!(p.granted(c,n),c==Category::Status);}}

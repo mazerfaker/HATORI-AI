@@ -87,3 +87,5 @@ pub fn command(input:&str)->Result<String,String>{
   assert_eq!(plan(&a,b).unwrap().conflicts,1);
  }
 }
+
+#[cfg(test)]#[test]fn independent_envelopes_and_modified_header(){let snapshot=Snapshot{version:1,records:vec![],profile:Default::default(),options:Default::default()};let a=seal(snapshot.clone(),"test passphrase 123").unwrap();let b=seal(snapshot,"test passphrase 123").unwrap();assert_ne!(a,b);let mut bytes=STANDARD.decode(a).unwrap();bytes[0]^=1;assert!(open(&STANDARD.encode(bytes),"test passphrase 123").is_err());}
