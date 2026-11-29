@@ -77,7 +77,7 @@ public final class MainActivity extends Activity {
         draftView=label(draftText,16);draftView.setTextColor(0xfff2f2f2);draftView.setPadding(dp(12),dp(10),dp(12),dp(10));draftView.setBackgroundColor(0xff2b2b2e);draftView.setVisibility(active==null?View.GONE:View.VISIBLE);messages.addView(draftView);
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
-    private void busy(boolean value){send.setEnabled(ready&&!value&&!attaching&&attachments.items.isEmpty());if(attachButton!=null)attachButton.setEnabled(!value&&!attaching&&attachments.items.size()<AttachmentDraft.MAX_COUNT);stop.setEnabled(value);clear.setEnabled(!value);memoryButton.setEnabled(!value);hardwareButton.setEnabled(!value&&!importing);retry.setEnabled(ready&&!value&&history.length()>0);endpoint.setEnabled(!value);modelField.setEnabled(!value);bridgeKeyField.setEnabled(!value);importModel.setEnabled(!value&&!importing);}
+    private void busy(boolean value){send.setEnabled(ready&&!value&&!attaching&&attachments.items.isEmpty()&&input!=null&&input.getText().toString().trim().length()>0&&input.getText().toString().codePointCount(0,input.length())<=12000);if(attachButton!=null)attachButton.setEnabled(!value&&!attaching&&attachments.items.size()<AttachmentDraft.MAX_COUNT);stop.setEnabled(value);clear.setEnabled(!value);memoryButton.setEnabled(!value);hardwareButton.setEnabled(!value&&!importing);retry.setEnabled(ready&&!value&&history.length()>0);endpoint.setEnabled(!value);modelField.setEnabled(!value);bridgeKeyField.setEnabled(!value);importModel.setEnabled(!value&&!importing);}
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
@@ -130,6 +130,15 @@ public final class MainActivity extends Activity {
         attachButton=new Button(this);attachButton.setText("＋ Файл");composer.addView(attachButton);attachButton.setOnClickListener(v->pickAttachment());
         HorizontalScrollView attachmentScroll=new HorizontalScrollView(this);attachmentRows=new LinearLayout(this);attachmentRows.setOrientation(LinearLayout.HORIZONTAL);attachmentScroll.addView(attachmentRows);composer.addView(attachmentScroll);
         LinearLayout buttons=new LinearLayout(this);send=new Button(this);send.setText("Надіслати");stop=new Button(this);stop.setText("Зупинити");buttons.addView(send,new LinearLayout.LayoutParams(0,-2,1));buttons.addView(stop,new LinearLayout.LayoutParams(0,-2,1));composer.addView(buttons);send.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffa81920));retry=new Button(this);retry.setText("Повторити останній запит");composer.addView(retry);retry.setOnClickListener(v->retryLast());
+        TextView count=label("0/12000",12);composer.addView(count);
+        input.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int c,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int c){
+                int n=Character.codePointCount(s,0,s.length());count.setText(n+"/12000");count.setTextColor(n>12000?accent:0xffbcbcbc);
+                send.setEnabled(ready&&GenerationSession.active==null&&!attaching&&attachments.items.isEmpty()&&n<=12000&&!s.toString().trim().isEmpty());
+            }
+            public void afterTextChanged(android.text.Editable e){}
+        });
         CheckBox voiceToggle=new CheckBox(this);voiceToggle.setText("Голосовий діалог");voiceToggle.setChecked(false);composer.addView(voiceToggle);
         voiceState=label("",12);composer.addView(voiceState);
         voiceToggle.setOnCheckedChangeListener((b,value)->{voiceMode=value;if(!value){voiceReplyJob=null;voice.stop();}updateVoiceState();});

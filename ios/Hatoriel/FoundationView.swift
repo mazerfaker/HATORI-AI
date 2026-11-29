@@ -273,8 +273,10 @@ struct FoundationView: View {
                             .font(.headline).frame(width: 46, height: 46)
                             .background(Color(red: 0.63, green: 0.08, blue: 0.1), in: RoundedRectangle(cornerRadius: 12))
                     }.accessibilityLabel(chat.busy ? "Зупинити" : "Надіслати")
-                     .disabled(chat.importing || (!chat.busy && (!attachments.empty || voice.requesting || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)))
+                     .disabled(chat.importing || (!chat.busy && (!attachments.empty || voice.requesting || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || input.unicodeScalars.count > 12000)))
                 }
+                Text("\(input.unicodeScalars.count)/12000").font(.caption2).foregroundStyle(input.unicodeScalars.count > 12000 ? crimson : Color.secondary).frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityLabel("Символів: \(input.unicodeScalars.count) з 12000")
             }.padding(12).frame(maxWidth: 780).frame(maxWidth: .infinity)
         }.background(graphite.ignoresSafeArea()).foregroundStyle(.white).tint(crimson)
         .sheet(isPresented: $settings, onDismiss: { sessionKey = "" }) { settingsView }
